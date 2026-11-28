@@ -2241,7 +2241,8 @@ body:not(.rail-expanded) .rail-pl-name { display: none; }
 }
 .sp-stop:hover { color: var(--danger); border-color: var(--danger); }
 
-/* ---------- up next popover ---------- */
+/* ---------- mini player + up next popover ---------- */
+#btn-mini,
 #btn-upnext {
   width: 32px;
   height: 32px;
@@ -2256,8 +2257,10 @@ body:not(.rail-expanded) .rail-pl-name { display: none; }
   transition: color 0.15s, background 0.15s;
   flex-shrink: 0;
 }
+#btn-mini .ic,
 #btn-upnext .ic { width: 16px; height: 16px; }
-#btn-upnext:hover { color: var(--text); }
+#btn-mini:hover,
+#btn-upnext:hover { color: var(--text); background: var(--bg-hover); }
 #btn-upnext.active { color: var(--accent); background: var(--accent-soft); }
 
 #upnext-pop {
