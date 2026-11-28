@@ -89,6 +89,7 @@ const ICONS = {
   heart: '<path d="M12 21.1l-1.6-1.44C5.2 14.9 2 12 2 8.5 2 5.4 4.4 3 7.5 3c1.9 0 3.6 1 4.5 2.5C12.9 4 14.6 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.5-3.2 6.4-8.4 11.16L12 21.1z"/>',
   heartO: '<path fill="none" stroke="currentColor" stroke-width="2" d="M12 19.6l-1.15-1.04C6.1 14.2 3.4 11.7 3.4 8.7c0-2.4 1.9-4.3 4.3-4.3 1.6 0 3.1.85 3.9 2.2l.4.7.4-.7c.8-1.35 2.3-2.2 3.9-2.2 2.4 0 4.3 1.9 4.3 4.3 0 3-2.7 5.5-7.45 9.86L12 19.6z"/>',
   x: '<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  minus: '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M5.5 12h13"/>',
   plus: '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 5.5v13M5.5 12h13"/>',
   note: '<path d="M9.5 18.7a3 3 0 1 1-2-2.83V5.5c0-.5.37-.93.86-1L17.6 3a1 1 0 0 1 1.14.99v10.3a2.9 2.9 0 1 1-2-2.6V8.3l-7.24 1.77v8.63z"/>',
   clock: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 7.2v5l3.4 2"/><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="2"/>',
@@ -315,7 +316,7 @@ function refreshNpLike() {
 }
 
 // ---------- generic track row builder ----------
-function trackEl(track, onClick, { removable = false, reorderable = false, index = 0, onReorder = null } = {}) {
+function trackEl(track, onClick, { removable = false, removeTitle = 'Remove from queue', removeIcon = 'x', onRemove = null, reorderable = false, index = 0, onReorder = null } = {}) {
   const li = document.createElement('li');
   li.className = 'track' + (queue[current]?.id === track.id ? ' playing' : '');
   li.dataset.id = track.id;
@@ -362,11 +363,13 @@ function trackEl(track, onClick, { removable = false, reorderable = false, index
   if (removable) {
     const x = document.createElement('button');
     x.className = 't-remove';
-    x.title = 'Remove from queue';
-    x.innerHTML = icon('x');
+    x.title = removeTitle;
+    x.setAttribute('aria-label', removeTitle);
+    x.innerHTML = icon(removeIcon);
     x.addEventListener('click', (e) => {
       e.stopPropagation();
-      removeAt(queue.indexOf(track));
+      if (onRemove) onRemove(track);
+      else removeAt(queue.indexOf(track));
     });
     li.append(x);
   }
@@ -986,6 +989,15 @@ function addTrackToPlaylist(pl, track) {
   setStatus(`Added “${trunc(track.title, 30)}” to ${pl.name}.`);
 }
 
+function removeFromPlaylist(pl, track) {
+  const i = pl.tracks.findIndex(t => t.id === track.id);
+  if (i === -1) return;
+  pl.tracks.splice(i, 1);
+  savePlaylists();
+  if (view.type === 'playlist' && view.name === pl.name) renderPlaylistView();
+  setStatus(`Removed “${trunc(track.title, 30)}” from ${pl.name}.`);
+}
+
 // drag a song over a rail destination: it highlights, navigates after a short
 // hover, and accepts the drop (playlists view → drop on a card; liked → instant like)
 for (const { el, dest } of [
@@ -1571,6 +1583,10 @@ function renderPlaylistView() {
   plTitle.textContent = pl.name;
   plCount.textContent = pl.tracks.length ? `· ${pl.tracks.length}` : '';
   renderTrackList(playlistViewList, pl.tracks.map(t => ({ ...t })), {
+    removable: true,
+    removeTitle: 'Remove from playlist',
+    removeIcon: 'minus',
+    onRemove: (track) => removeFromPlaylist(pl, track),
     reorderable: true,
     onReorder: (from, to) => {
       const target = playlists.find(p => p.name === view.name);
@@ -1581,6 +1597,14 @@ function renderPlaylistView() {
       renderPlaylistView();
     },
   });
+  if (!pl.tracks.length) {
+    emptyState(playlistViewList, 'Use search to find something, then right-click it to add it here.', {
+      title: 'This playlist is empty',
+      icon: 'note',
+      action: 'Find songs',
+      onAction: focusSearch,
+    });
+  }
 }
 
 $('pl-playall').addEventListener('click', () => {
