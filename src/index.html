@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; style-src 'self'; img-src 'self' file: https://i.ytimg.com https://*.sndcdn.com data:; media-src http://127.0.0.1:*; connect-src 'none'; script-src 'self'" />
+        content="default-src 'self'; style-src 'self'; img-src 'self' file: https://i.ytimg.com https://*.sndcdn.com data:; media-src http://127.0.0.1:* openwave-local:; connect-src 'none'; script-src 'self'" />
   <title>OpenWave</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -24,7 +24,7 @@
       <div id="search-wrap">
         <svg class="ic" id="search-icon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM16 16l5 5"/></svg>
         <input id="search-input" type="search"
-               placeholder="Search YouTube" autocomplete="off" autofocus />
+               placeholder="Search YouTube or paste a link" autocomplete="off" autofocus />
         <div id="source-toggle" title="Music source">
           <button id="src-youtube" class="src-btn active" type="button">YT</button><button id="src-soundcloud" class="src-btn" type="button">SC</button>
         </div>
@@ -62,6 +62,10 @@
       <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5.4" width="10.5" height="2.5" rx="1.25"/><rect x="3" y="10.75" width="10.5" height="2.5" rx="1.25"/><rect x="3" y="16.1" width="7" height="2.5" rx="1.25"/><path d="M16.2 5.6v11.9c0 .77.85 1.24 1.5.83l4.5-2.85a.98.98 0 0 0 0-1.66l-4.5-2.85c-.65-.41-1.5.06-1.5.83z" transform="translate(-1 1)"/></svg>
       <span class="rail-label">Queue</span>
       <span class="rail-badge" id="rail-queue-badge"></span>
+    </button>
+    <button class="rail-btn" data-view="local" title="Local files">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M3.5 6.7c0-.9.73-1.6 1.63-1.6h4.1c.5 0 .97.23 1.28.62l.92 1.18h7.44c.9 0 1.63.72 1.63 1.6v8.8c0 .9-.73 1.6-1.63 1.6H5.13c-.9 0-1.63-.7-1.63-1.6V6.7z"/></svg>
+      <span class="rail-label">Local files</span>
     </button>
     <div class="rail-sep"></div>
     <div id="rail-playlists"></div>
@@ -284,6 +288,23 @@
               <option value="safari">Safari</option>
             </select>
           </label>
+
+          <h3 class="h3-gap">Track transition</h3>
+          <p class="set-desc">Gapless switches instantly using a preloaded second deck. Crossfade overlaps the end of one track with the start of the next.</p>
+          <div class="seg" id="crossfade-seg">
+            <button data-crossfade="0">Gapless</button>
+            <button data-crossfade="3">3s</button>
+            <button data-crossfade="6">6s</button>
+            <button data-crossfade="9">9s</button>
+          </div>
+
+          <h3 class="h3-gap">yt-dlp</h3>
+          <p class="set-desc">OpenWave uses yt-dlp to talk to YouTube and SoundCloud. If playback suddenly breaks, update it here — the new binary is stored in your app data and used instead of the bundled one.</p>
+          <div class="set-row">
+            <span id="ytdlp-status">Checking…</span>
+            <button class="set-btn" id="btn-ytdlp-update">Update</button>
+          </div>
+          <div id="ytdlp-progress" class="set-desc" hidden></div>
         </div>
 
         <div class="set-pane" id="pane-storage" hidden>
@@ -357,6 +378,20 @@
       </div>
       <ul id="playlist-view-list"></ul>
     </section>
+
+    <!-- local files -->
+    <section id="view-local" class="view" hidden>
+      <div class="view-head">
+        <div class="view-title">Local files <span id="local-count" class="view-count"></span></div>
+        <div class="view-actions">
+          <button id="local-add">Add folder</button>
+          <button id="local-rescan">Rescan</button>
+          <button id="local-playall" class="btn-accent">Play all</button>
+        </div>
+      </div>
+      <div id="local-folders"></div>
+      <ul id="local-list"></ul>
+    </section>
   </main>
 
   <!-- ======= player bar ======= -->
@@ -385,6 +420,7 @@
     </div>
 
     <div id="pb-right">
+      <button id="btn-mini" title="Mini player"><svg class="ic" viewBox="0 0 24 24"><rect x="3.2" y="4.2" width="17.6" height="15.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="11.2" y="10.4" width="7.4" height="5.8" rx="1.2"/></svg></button>
       <button id="btn-upnext" title="Up next (U)"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5.4" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="10.75" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="16.1" width="9" height="2.5" rx="1.25"/><path d="M18.6 12.4v6.7c0 .77.85 1.24 1.5.83l4.5-2.85a.98.98 0 0 0 0-1.66l-4.5-2.85c-.65-.41-1.5.06-1.5.83z"/></svg></button>
       <button id="btn-sleep" title="Sleep timer (Z)"><svg class="ic" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6a8.6 8.6 0 1 0 11 11z"/></svg></button>
       <div id="np-volume">
@@ -393,6 +429,38 @@
       </div>
     </div>
   </footer>
+
+  <!-- compact always-on-top player -->
+  <section id="mini-player" hidden>
+    <img id="mini-thumb" alt="" />
+    <div class="mini-main">
+      <div class="mini-top">
+        <div class="mini-text">
+          <div id="mini-title">Now playing</div>
+          <div id="mini-channel"></div>
+        </div>
+        <button id="mini-expand" title="Back to full player" aria-label="Back to full player">
+          <svg class="ic" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+        </button>
+      </div>
+      <div class="mini-progress">
+        <span id="mini-current">0:00</span>
+        <input id="mini-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek" />
+        <span id="mini-total">0:00</span>
+      </div>
+      <div class="mini-controls">
+        <button id="mini-prev" title="Previous">
+          <svg class="ic" viewBox="0 0 24 24"><rect x="4.6" y="5" width="2.6" height="14" rx="1.3"/><path d="M19.4 6.4v11.2c0 .95-1.06 1.52-1.85.99l-8.2-5.6a1.19 1.19 0 0 1 0-1.98l8.2-5.6c.79-.53 1.85.04 1.85.99z"/></svg>
+        </button>
+        <button id="mini-play" title="Play / pause">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M8.2 5.6v12.8c0 .9 1 1.45 1.77.97l10.13-6.4a1.15 1.15 0 0 0 0-1.94L9.97 4.63C9.2 4.15 8.2 4.7 8.2 5.6z"/></svg>
+        </button>
+        <button id="mini-next" title="Next">
+          <svg class="ic" viewBox="0 0 24 24"><rect x="16.8" y="5" width="2.6" height="14" rx="1.3"/><path d="M4.6 6.4v11.2c0 .95 1.06 1.52 1.85.99l8.2-5.6a1.19 1.19 0 0 0 0-1.98l-8.2-5.6C5.66 4.88 4.6 5.45 4.6 6.4z"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
 
   <!-- sleep timer popover, anchored above the player bar -->
   <div id="sleep-pop" hidden>

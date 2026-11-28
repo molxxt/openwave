@@ -65,6 +65,34 @@ const timeTotal = $('time-total');
 const volume = $('volume');
 const ctxmenu = $('ctxmenu');
 
+// mini player
+const btnMini = $('btn-mini');
+const miniPlayer = $('mini-player');
+const miniThumb = $('mini-thumb');
+const miniTitle = $('mini-title');
+const miniChannel = $('mini-channel');
+const miniCurrent = $('mini-current');
+const miniTotal = $('mini-total');
+const miniSeek = $('mini-seek');
+const miniPlay = $('mini-play');
+const miniPrev = $('mini-prev');
+const miniNext = $('mini-next');
+const miniExpand = $('mini-expand');
+
+// local library
+const localCount = $('local-count');
+const localFoldersEl = $('local-folders');
+const localList = $('local-list');
+const localAdd = $('local-add');
+const localRescan = $('local-rescan');
+const localPlayall = $('local-playall');
+
+// settings extras
+const crossfadeSeg = $('crossfade-seg');
+const ytdlpStatus = $('ytdlp-status');
+const ytdlpProgress = $('ytdlp-progress');
+const ytdlpUpdateBtn = $('btn-ytdlp-update');
+
 const LIKED = 'Liked Songs';
 
 // ---------- state ----------
@@ -77,10 +105,30 @@ let playlists = [];        // [{name, tracks: [...]}]  (Liked Songs is virtual)
 let likedSongs = [];       // full track objects, most recent first
 let recentlyPlayed = [];   // full track objects, most recent first
 let searchResults = [];    // last search result list
+let localFolders = [];     // user-picked music folders
+let localTracks = [];      // scanned local files
+let localScanning = false;
 let view = { type: 'home', name: null };
 
-const audio = new Audio();
-audio.crossOrigin = 'anonymous'; // lets the Web Audio analyser tap the proxy stream
+// two audio decks let us prepare the next track invisibly and swap/crossfade
+// between them without re-resolving a stream at the exact moment a song ends
+const deckA = new Audio();
+const deckB = new Audio();
+for (const deck of [deckA, deckB]) {
+  deck.crossOrigin = 'anonymous'; // lets the Web Audio analyser tap the proxy stream
+  deck.preload = 'auto';
+}
+let audio = deckA;
+let masterVolume = Math.min(1, Math.max(0, (Number(localStorage.getItem('openwave:volume')) || 80) / 100));
+
+// bind once to both decks, but only let the active deck drive the UI
+function onAudio(type, fn) {
+  for (const deck of [deckA, deckB]) {
+    deck.addEventListener(type, (...args) => {
+      if (deck === audio) fn(...args);
+    });
+  }
+}
 
 // ---------- monochrome SVG icons ----------
 const ICONS = {
@@ -146,11 +194,25 @@ function loadRecent() {
     if (Array.isArray(saved)) recentlyPlayed = saved;
   } catch { recentlyPlayed = []; }
 }
+function saveLocal() {
+  localStorage.setItem('openwave:localfolders', JSON.stringify(localFolders));
+  localStorage.setItem('openwave:localtracks', JSON.stringify(localTracks));
+}
+function loadLocal() {
+  try {
+    const folders = JSON.parse(localStorage.getItem('openwave:localfolders'));
+    if (Array.isArray(folders)) localFolders = folders.filter((f) => typeof f === 'string');
+  } catch { localFolders = []; }
+  try {
+    const tracks = JSON.parse(localStorage.getItem('openwave:localtracks'));
+    if (Array.isArray(tracks)) localTracks = tracks.filter((t) => t && t.source === 'local' && t.url);
+  } catch { localTracks = []; }
+}
 
 // ---------- settings ----------
 const ACCENT_PRESETS = ['#a5a6f6', '#8fd3f6', '#8fe3b0', '#f6a5c0', '#f6c46b', '#f68c6b'];
 // ---------- search ----------
-const SETTINGS_DEFAULTS = { accent: '#a5a6f6', autoplayNext: true, theme: 'dark', roundness: 'default', scale: 1 };
+const SETTINGS_DEFAULTS = { accent: '#a5a6f6', autoplayNext: true, theme: 'dark', roundness: 'default', scale: 1, crossfade: 0 };
 let settings = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem('openwave:settings'));
@@ -186,6 +248,7 @@ function applySettings() {
   root.classList.toggle('r-round', settings.roundness === 'round');
   const scale = Math.min(1.5, Math.max(0.8, Number(settings.scale) || 1));
   settings.scale = scale;
+  settings.crossfade = [0, 3, 6, 9].includes(Number(settings.crossfade)) ? Number(settings.crossfade) : 0;
   if (window.api.setZoom) window.api.setZoom(scale);
   window.api.setBackground(theme);
 }
@@ -206,6 +269,19 @@ function pushSearchHistory(q) {
 }
 
 // ---------- helpers ----------
+const LOCAL_ART = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">' +
+  '<rect width="300" height="300" fill="#232326"/>' +
+  '<path d="M118 213a28 28 0 1 1-18-26V93c0-5 3-9 8-10l87-18a10 10 0 0 1 12 10v109a27 27 0 1 1-18-25V99l-71 15v99z" fill="#6f7078"/>' +
+  '</svg>'
+);
+function artFor(track) {
+  if (!track) return LOCAL_ART;
+  if (track.thumb) return track.thumb;
+  if (track.source === 'local') return LOCAL_ART;
+  return `https://i.ytimg.com/vi/${track.id}/hqdefault.jpg`;
+}
+
 function fmtTime(sec) {
   if (sec == null || !isFinite(sec)) return '--:--';
   const s = Math.round(sec);
@@ -326,7 +402,7 @@ function trackEl(track, onClick, { removable = false, removeTitle = 'Remove from
   li.dataset.id = track.id;
 
   const img = document.createElement('img');
-  img.src = track.thumb;
+  img.src = artFor(track);
   img.loading = 'lazy';
 
   const meta = document.createElement('div');
@@ -440,7 +516,8 @@ function renderTrackList(container, tracks, opts) {
   const stagger = staggerNextList; // only on view switches, not every state change
   staggerNextList = false;
   tracks.forEach((track, i) => {
-    const el = trackEl(track, () => playTrack(track), { ...opts, index: i });
+    const onPlay = typeof opts.onPlay === 'function' ? () => opts.onPlay(track, i) : () => playTrack(track);
+    const el = trackEl(track, onPlay, { ...opts, index: i });
     if (stagger) el.style.setProperty('--d', Math.min(i * 0.03, 0.3) + 's');
     container.append(el);
   });
@@ -476,7 +553,7 @@ function renderResumeHero() {
   hero.textContent = '';
 
   const img = document.createElement('img');
-  img.src = track.thumb;
+  img.src = artFor(track);
   img.alt = '';
 
   const info = document.createElement('div');
@@ -507,8 +584,8 @@ function renderResumeHero() {
 }
 
 // re-render the hero when playback state changes (it reacts to pause/play)
-audio.addEventListener('pause', () => { if (view.type === 'home') renderHomeTiles(); });
-audio.addEventListener('play', () => { if (view.type === 'home') renderHomeTiles(); });
+onAudio('pause', () => { if (view.type === 'home') renderHomeTiles(); });
+onAudio('play', () => { if (view.type === 'home') renderHomeTiles(); });
 
 // friendly empty state instead of a blank list
 function emptyState(container, message, opts = {}) {
@@ -553,7 +630,7 @@ function focusSearch() {
 let staggerNextList = false;
 const NAV_MAP = {
   home: 'home', results: 'home', foryou: 'home', playlist: 'playlists',
-  playlists: 'playlists', liked: 'liked', queue: 'queue', settings: 'settings',
+  playlists: 'playlists', liked: 'liked', queue: 'queue', local: 'local', settings: 'settings',
 };
 
 function setView(type, name = null) {
@@ -586,6 +663,7 @@ function renderView() {
   else if (view.type === 'playlists') renderPlaylistsGrid();
   else if (view.type === 'queue') renderQueueView();
   else if (view.type === 'playlist') renderPlaylistView();
+  else if (view.type === 'local') renderLocalView();
   else if (view.type === 'settings') renderSettings();
   highlightPlaying();
 }
@@ -611,7 +689,7 @@ function pillRow(textOrTrack, dim = false) {
   } else {
     // media pill: mini thumbnail + truncated title
     const img = document.createElement('img');
-    img.src = textOrTrack.thumb;
+    img.src = artFor(textOrTrack);
     img.loading = 'lazy';
     const span = document.createElement('span');
     span.textContent = trunc(textOrTrack.title, 26);
@@ -683,7 +761,7 @@ function mediaCard(track, index = 0) {
     e.dataTransfer.setData('text/openwave-track', JSON.stringify(track));
   });
   const img = document.createElement('img');
-  img.src = track.thumb;
+  img.src = artFor(track);
   img.loading = 'lazy';
   const title = document.createElement('div');
   title.className = 'm-title';
@@ -825,9 +903,60 @@ let searchError = '';
 let lastQuery = '';
 let searchSeq = 0;
 
+function looksLikeMediaUrl(value) {
+  const q = String(value || '').trim();
+  return /^(https?:\/\/)?(www\.|m\.|music\.|on\.)?(youtube\.com|youtu\.be|soundcloud\.com|on\.soundcloud\.com)\//i.test(q);
+}
+
+function normalizeMediaUrl(value) {
+  const q = String(value || '').trim();
+  return /^https?:\/\//i.test(q) ? q : `https://${q}`;
+}
+
+async function openMediaUrl(value) {
+  const url = normalizeMediaUrl(value);
+  lastQuery = url;
+  searchBusy = true;
+  searchError = '';
+  searchResults = [];
+  resultsTitle.textContent = 'Opening link…';
+  setView('results');
+  pushSearchHistory(value.trim());
+  const seq = ++searchSeq;
+  try {
+    const res = await window.api.resolveUrl(url);
+    if (seq !== searchSeq) return;
+    searchBusy = false;
+    if (res.type === 'playlist') {
+      if (!res.tracks.length) throw new Error('That playlist has no playable tracks.');
+      queue = res.tracks.map(t => ({ ...t }));
+      current = -1;
+      saveState();
+      setView('queue');
+      playIndex(0);
+      setStatus(`Loaded “${res.name}” — ${res.tracks.length} tracks.`);
+    } else {
+      searchResults = [res.track];
+      resultsTitle.textContent = `Link · ${res.track.source === 'soundcloud' ? 'SoundCloud' : 'YouTube'}`;
+      renderResultsView();
+      highlightPlaying();
+      playTrack(res.track);
+      setStatus(`Playing “${res.track.title}”.`);
+    }
+  } catch (err) {
+    if (seq !== searchSeq) return;
+    searchBusy = false;
+    searchError = err.message || 'Could not read that link.';
+    resultsTitle.textContent = 'Link';
+    renderResultsView();
+    setStatus(`Couldn't open link: ${searchError}`);
+  }
+}
+
 async function doSearch(q) {
   q = q.trim();
   if (!q) return;
+  if (looksLikeMediaUrl(q)) { openMediaUrl(q); return; }
 
   lastQuery = q;
   searchBusy = true;
@@ -1062,7 +1191,7 @@ function renderQueueNow() {
   box.classList.toggle('paused', audio.paused);
 
   const img = document.createElement('img');
-  img.src = track.thumb;
+  img.src = artFor(track);
   img.alt = '';
   const meta = document.createElement('div');
   meta.className = 'qn-meta';
@@ -1091,8 +1220,8 @@ function renderQueueNow() {
   box.append(img, meta, eq, toggle);
 }
 
-audio.addEventListener('play', () => { if (view.type === 'queue') renderQueueNow(); });
-audio.addEventListener('pause', () => { if (view.type === 'queue') renderQueueNow(); });
+onAudio('play', () => { if (view.type === 'queue') renderQueueNow(); });
+onAudio('pause', () => { if (view.type === 'queue') renderQueueNow(); });
 
 // total length like "1h 12m" / "43 min"
 function fmtTotal(sec) {
@@ -1174,6 +1303,10 @@ function renderSettings() {
   // interface scale segmented control
   for (const b of document.querySelectorAll('#scale-seg button')) {
     b.classList.toggle('active', Math.abs((Number(settings.scale) || 1) - Number(b.dataset.scale)) < 0.001);
+  }
+  // track transition segmented control
+  for (const b of document.querySelectorAll('#crossfade-seg button')) {
+    b.classList.toggle('active', Number(settings.crossfade) === Number(b.dataset.crossfade));
   }
   const sw = $('accent-swatches');
   sw.textContent = '';
@@ -1262,6 +1395,64 @@ for (const b of document.querySelectorAll('#scale-seg button')) {
   });
 }
 
+for (const b of document.querySelectorAll('#crossfade-seg button')) {
+  b.addEventListener('click', () => {
+    settings.crossfade = Number(b.dataset.crossfade);
+    saveSettings();
+    applySettings();
+    renderSettings();
+    cancelCrossfade();
+    prepareNextDeck();
+    setStatus(settings.crossfade
+      ? `Crossfade set to ${settings.crossfade} seconds.`
+      : 'Gapless playback on.');
+  });
+}
+
+async function refreshYtdlpStatus() {
+  if (!ytdlpStatus) return;
+  ytdlpStatus.textContent = 'Checking…';
+  try {
+    const status = await window.api.getYtdlpStatus();
+    const where = status.source === 'downloaded' ? 'downloaded'
+      : status.source === 'bundled' ? 'bundled' : status.source === 'custom' ? 'custom path' : 'system';
+    ytdlpStatus.textContent = status.ok
+      ? `${status.version || 'unknown version'} · ${where}`
+      : `Not working · ${where}`;
+    ytdlpStatus.title = status.path || '';
+  } catch {
+    ytdlpStatus.textContent = 'Could not check yt-dlp';
+  }
+}
+
+if (window.api.onYtdlpProgress) {
+  window.api.onYtdlpProgress((p) => {
+    if (!ytdlpProgress || ytdlpProgress.hidden) return;
+    ytdlpProgress.textContent = p.percent != null
+      ? `Downloading yt-dlp… ${p.percent}%`
+      : `Downloading yt-dlp… ${(p.received / 1048576).toFixed(1)} MB`;
+  });
+}
+
+if (ytdlpUpdateBtn) {
+  ytdlpUpdateBtn.addEventListener('click', async () => {
+    ytdlpUpdateBtn.disabled = true;
+    ytdlpProgress.hidden = false;
+    ytdlpProgress.textContent = 'Downloading yt-dlp…';
+    try {
+      const result = await window.api.updateYtdlp();
+      ytdlpProgress.textContent = 'Up to date. New downloads will use this build.';
+      setStatus(`yt-dlp updated${result.version ? ` to ${result.version}` : ''}.`);
+      await refreshYtdlpStatus();
+    } catch (err) {
+      ytdlpProgress.textContent = String(err.message || err);
+      setStatus('yt-dlp update failed.');
+    } finally {
+      ytdlpUpdateBtn.disabled = false;
+    }
+  });
+}
+
 // storage clears — two clicks to confirm, then wipe
 for (const btn of document.querySelectorAll('[data-clear]')) {
   const orig = btn.textContent;
@@ -1286,7 +1477,7 @@ for (const btn of document.querySelectorAll('[data-clear]')) {
       savePlaylists();
     } else if (what === 'all') {
       stopPlayback();
-      for (const k of ['openwave:state', 'openwave:playlists', 'openwave:liked', 'openwave:recent', 'openwave:volume', 'openwave:settings']) {
+      for (const k of ['openwave:state', 'openwave:playlists', 'openwave:liked', 'openwave:recent', 'openwave:volume', 'openwave:settings', 'openwave:localfolders', 'openwave:localtracks', 'openwave:resume', 'openwave:searchhistory']) {
         localStorage.removeItem(k);
       }
       location.reload();
@@ -1609,12 +1800,21 @@ plEditOverlay.addEventListener('mousedown', (e) => {
 });
 
 // ---------- playlist view ----------
+function markPlaylistPlayed(pl) {
+  pl.lastPlayed = Date.now();
+  savePlaylists();
+}
+
 function renderPlaylistView() {
   const pl = playlists.find(p => p.name === view.name);
   if (!pl) { setView('home'); return; }
   plTitle.textContent = pl.name;
   plCount.textContent = pl.tracks.length ? `· ${pl.tracks.length}` : '';
   renderTrackList(playlistViewList, pl.tracks.map(t => ({ ...t })), {
+    onPlay: (track) => {
+      markPlaylistPlayed(pl);
+      playTrack(track);
+    },
     removable: true,
     removeTitle: 'Remove from playlist',
     removeIcon: 'minus',
@@ -1642,6 +1842,7 @@ function renderPlaylistView() {
 $('pl-playall').addEventListener('click', () => {
   const pl = playlists.find(p => p.name === view.name);
   if (!pl || !pl.tracks.length) { setStatus('This playlist is empty.'); return; }
+  markPlaylistPlayed(pl);
   queue = pl.tracks.map(t => ({ ...t }));
   current = -1;
   saveState();
@@ -1653,6 +1854,102 @@ $('pl-playall').addEventListener('click', () => {
 $('liked-playall').addEventListener('click', () => {
   if (!likedSongs.length) { setStatus('No liked songs yet.'); return; }
   queue = likedSongs.map(t => ({ ...t }));
+  current = -1;
+  saveState();
+  setView('queue');
+  playIndex(0);
+});
+
+// ---------- local files view ----------
+function folderLabel(folder) {
+  return folder.split(/[\\/]/).filter(Boolean).pop() || folder;
+}
+
+async function chooseLocalFolder() {
+  try {
+    const folder = await window.api.pickLocalFolder();
+    if (!folder) return;
+    if (!localFolders.includes(folder)) localFolders.push(folder);
+    saveLocal();
+    if (view.type !== 'local') setView('local');
+    else renderLocalView();
+    await rescanLocal();
+  } catch (err) {
+    setStatus(`Couldn't add that folder: ${err.message}`);
+  }
+}
+
+async function rescanLocal() {
+  if (localScanning) return;
+  if (!localFolders.length) {
+    setStatus('Add a folder first.');
+    return;
+  }
+  localScanning = true;
+  localRescan.disabled = true;
+  localAdd.disabled = true;
+  setStatus('Scanning local music…', true);
+  try {
+    const result = await window.api.scanLocal(localFolders);
+    localTracks = Array.isArray(result.tracks) ? result.tracks : [];
+    saveLocal();
+    if (view.type === 'local') renderLocalView();
+    setStatus(`Found ${localTracks.length} track${localTracks.length === 1 ? '' : 's'}${result.truncated ? ' (first 5,000)' : ''}.`);
+  } catch (err) {
+    setStatus(`Local scan failed: ${err.message}`);
+  } finally {
+    localScanning = false;
+    localRescan.disabled = false;
+    localAdd.disabled = false;
+  }
+}
+
+function renderLocalView() {
+  localCount.textContent = localTracks.length ? `· ${localTracks.length}` : '';
+  localFoldersEl.textContent = '';
+  for (const folder of localFolders) {
+    const chip = document.createElement('div');
+    chip.className = 'local-folder';
+    const label = document.createElement('span');
+    label.textContent = folderLabel(folder);
+    label.title = folder;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.title = 'Remove folder';
+    remove.textContent = '×';
+    remove.addEventListener('click', () => {
+      localFolders = localFolders.filter(f => f !== folder);
+      saveLocal();
+      if (localFolders.length) rescanLocal();
+      else {
+        localTracks = [];
+        saveLocal();
+        renderLocalView();
+      }
+    });
+    chip.append(label, remove);
+    localFoldersEl.append(chip);
+  }
+
+  localList.textContent = '';
+  renderTrackList(localList, localTracks, {});
+  if (!localTracks.length) {
+    emptyState(localList, localFolders.length
+      ? 'No supported audio files turned up in that folder yet. Rescan after adding music.'
+      : 'Add a folder of MP3, FLAC, M4A, OGG, OPUS or WAV files and OpenWave will index it here. Nothing is uploaded anywhere.', {
+      title: 'Your music, offline',
+      icon: 'note',
+      action: localFolders.length ? 'Rescan folders' : 'Add folder',
+      onAction: localFolders.length ? rescanLocal : chooseLocalFolder,
+    });
+  }
+}
+
+localAdd.addEventListener('click', chooseLocalFolder);
+localRescan.addEventListener('click', rescanLocal);
+localPlayall.addEventListener('click', () => {
+  if (!localTracks.length) { setStatus('No local tracks yet — add a folder first.'); return; }
+  queue = localTracks.map(t => ({ ...t }));
   current = -1;
   saveState();
   setView('queue');
@@ -1708,71 +2005,227 @@ function getResume() {
 }
 
 // ---------- playback ----------
+let playSeq = 0;
+let prepared = null; // { index, track, deck, src }
+let crossfade = null; // { old, next, index, started, duration, master }
+let mprisSentAt = 0;
+
+function idleDeck() { return audio === deckA ? deckB : deckA; }
+
+function clearDeck(deck) {
+  if (!deck || deck === audio) return;
+  try { deck.pause(); } catch { /* ignore */ }
+  deck.removeAttribute('src');
+  try { deck.load(); } catch { /* ignore */ }
+  deck.volume = masterVolume;
+}
+
+function endNextIndex() {
+  if (!settings.autoplayNext || repeatMode === 'one') return null;
+  if (current + 1 < queue.length) return current + 1;
+  return repeatMode === 'all' ? 0 : null;
+}
+
+function updateNowPlaying(track) {
+  if (!track) return;
+  npTitle.textContent = track.title;
+  npChannel.textContent = track.channel;
+  npThumb.onerror = () => { npThumb.onerror = null; npThumb.src = LOCAL_ART; };
+  npThumb.src = artFor(track);
+  npThumb.hidden = false;
+  miniThumb.src = artFor(track);
+  miniTitle.textContent = track.title;
+  miniChannel.textContent = track.channel;
+  document.title = `${track.title} · ${track.channel} — OpenWave`;
+  btnPlay.innerHTML = icon(audio.paused ? 'play' : 'pause');
+  refreshNpLike();
+  highlightPlaying();
+  if (view.type === 'queue') renderQueueView();
+  refreshUpNext();
+  if (!npExpand.hidden) fillNpExpand();
+  updateMiniPlayIcon();
+  syncMpris(true);
+}
+
+// Prepare the next song on the idle deck. This is what makes both gapless
+// switches and crossfades possible without a network hiccup at the boundary.
+async function prepareNextDeck(seq = playSeq) {
+  if (crossfade) return;
+  const nextIndex = endNextIndex();
+  if (nextIndex == null) { prepared = null; return; }
+  const track = queue[nextIndex];
+  if (!track) { prepared = null; return; }
+  const deck = idleDeck();
+  if (prepared && prepared.index === nextIndex && prepared.deck === deck) return;
+
+  prepared = null;
+  try {
+    const src = track.source === 'local' ? track.url : await window.api.resolveStream(track);
+    if (seq !== playSeq || crossfade || nextIndex !== endNextIndex() || deck !== idleDeck()) return;
+    deck.src = src;
+    try { deck.load(); } catch { /* ignore */ }
+    prepared = { index: nextIndex, track, deck, src };
+  } catch {
+    prepared = null;
+  }
+}
+
+// Gapless hand-off: the next deck is already buffered at 0:00.
+function swapToPrepared() {
+  if (!prepared) return false;
+  const p = prepared;
+  if (p.index !== endNextIndex() || p.deck !== idleDeck()) { prepared = null; return false; }
+  const old = audio;
+  prepared = null;
+  audio = p.deck;
+  current = p.index;
+  pendingSeek = null;
+  old.pause();
+  old.removeAttribute('src');
+  try { old.load(); } catch { /* ignore */ }
+  old.volume = masterVolume;
+  audio.volume = masterVolume;
+  audio.play().catch(() => {});
+  saveState();
+  pushRecent(p.track);
+  updateNowPlaying(p.track);
+  prepareNextDeck(++playSeq);
+  return true;
+}
+
+function startCrossfade() {
+  if (crossfade || !prepared || !(settings.crossfade > 0)) return false;
+  const p = prepared;
+  if (p.index !== endNextIndex() || !p.deck.src) return false;
+  prepared = null;
+  const next = p.deck;
+  next.volume = 0;
+  next.play().then(() => {
+    if (crossfade && crossfade.next === next) {
+      crossfade.started = performance.now();
+    }
+  }).catch(() => { if (crossfade?.next === next) cancelCrossfade(); });
+  crossfade = {
+    old: audio,
+    next,
+    index: p.index,
+    started: performance.now(),
+    duration: Math.max(250, settings.crossfade * 1000),
+    master: masterVolume,
+  };
+  return true;
+}
+
+function tickCrossfade() {
+  if (!crossfade) return;
+  const t = Math.min(1, (performance.now() - crossfade.started) / crossfade.duration);
+  crossfade.old.volume = Math.max(0, crossfade.master * (1 - t));
+  crossfade.next.volume = Math.min(1, crossfade.master * t);
+  if (t >= 1) finishCrossfade();
+}
+
+function finishCrossfade() {
+  if (!crossfade) return;
+  const c = crossfade;
+  crossfade = null;
+  const old = audio;
+  audio = c.next;
+  audio.volume = masterVolume;
+  old.pause();
+  old.removeAttribute('src');
+  try { old.load(); } catch { /* ignore */ }
+  old.volume = masterVolume;
+  current = c.index;
+  pendingSeek = null;
+  saveState();
+  pushRecent(queue[current]);
+  updateNowPlaying(queue[current]);
+  prepareNextDeck(++playSeq);
+}
+
+function cancelCrossfade() {
+  if (!crossfade) return;
+  const c = crossfade;
+  crossfade = null;
+  c.old.volume = masterVolume;
+  c.next.pause();
+  c.next.removeAttribute('src');
+  try { c.next.load(); } catch { /* ignore */ }
+  c.next.volume = masterVolume;
+}
+
 async function playIndex(i, { startAt = null } = {}) {
   if (i < 0 || i >= queue.length) return;
+  const seq = ++playSeq;
+  isSeeking = false;
+  cancelCrossfade();
+  prepared = null;
+  clearDeck(idleDeck());
   const track = queue[i];
   current = i;
   pendingSeek = startAt;
   saveState();
   pushRecent(track);
+  updateNowPlaying(track);
 
   // spinner on the row while the stream resolves
   const loadingRow = document.querySelector(`.track[data-id="${CSS.escape(track.id)}"]`);
   if (loadingRow) loadingRow.classList.add('loading');
 
-  npTitle.textContent = track.title;
-  npChannel.textContent = track.channel;
-  if (track.thumb) {
-    npThumb.onerror = () => { npThumb.onerror = null; };
-    npThumb.src = track.thumb;
-  } else {
-    npThumb.src = `https://i.ytimg.com/vi/${track.id}/hqdefault.jpg`;
-  }
-  npThumb.hidden = false;
-  document.title = `${track.title} · ${track.channel} — OpenWave`;
   btnPlay.innerHTML = icon('play');
   setStatus(`Loading “${track.title}”…`, true);
 
   try {
-    const localUrl = await window.api.resolveStream(track);
-    const loadingRow = document.querySelector(`.track[data-id="${CSS.escape(track.id)}"]`);
-    if (loadingRow) loadingRow.classList.remove('loading');
-    audio.src = localUrl;
-    audio.play();
+    const src = track.source === 'local' ? track.url : await window.api.resolveStream(track);
+    if (seq !== playSeq) return;
+    audio.volume = masterVolume;
+    audio.src = src;
+    audio.play().catch(() => {});
     setStatus('');
-    if (!npExpand.hidden) fillNpExpand();
-    // resolve the next song in the background — song switches become instant
-    const repeat = localStorage.getItem('openwave:repeat');
-    const nxt = repeat === 'one' ? null : queue[current + 1];
-    if (nxt) window.api.prewarmStream(nxt).catch(() => {});
+    if (track.source !== 'local' && endNextIndex() != null) {
+      const nxt = queue[endNextIndex()];
+      if (nxt) window.api.prewarmStream(nxt).catch(() => {});
+    }
+    prepareNextDeck(seq);
   } catch (err) {
-    const loadingRow = document.querySelector(`.track[data-id="${CSS.escape(track.id)}"]`);
-    if (loadingRow) loadingRow.classList.remove('loading');
+    if (seq !== playSeq) return;
     setStatus(`Couldn't play “${track.title}”: ${err.message}`);
     btnPlay.innerHTML = icon('play');
+  } finally {
+    const row = document.querySelector(`.track[data-id="${CSS.escape(track.id)}"]`);
+    if (row) row.classList.remove('loading');
   }
-  refreshNpLike();
-  highlightPlaying();
-  if (view.type === 'queue') renderQueueView();
-  refreshUpNext();
 }
 
 function stopPlayback() {
-  audio.pause();
-  audio.removeAttribute('src');
-  audio.load();
+  playSeq++;
+  isSeeking = false;
+  cancelCrossfade();
+  prepared = null;
+  for (const deck of [deckA, deckB]) {
+    try { deck.pause(); } catch { /* ignore */ }
+    deck.removeAttribute('src');
+    try { deck.load(); } catch { /* ignore */ }
+    deck.volume = masterVolume;
+  }
+  audio = deckA;
   btnPlay.innerHTML = icon('play');
   npTitle.textContent = 'Now playing';
   npChannel.textContent = '';
   npThumb.hidden = true;
   npThumb.classList.remove('playing');
+  miniThumb.removeAttribute('src');
+  miniTitle.textContent = 'Now playing';
+  miniChannel.textContent = '';
   document.title = 'OpenWave';
   seek.value = 0;
   seek.style.removeProperty('--buffered');
   timeCurrent.textContent = '0:00';
   timeTotal.textContent = '0:00';
+  updateMiniPlayIcon();
   refreshNpLike();
   updateRangeFill(seek);
+  syncMpris(true);
 }
 
 function togglePlay() {
@@ -1784,42 +2237,57 @@ function togglePlay() {
     }
     return;
   }
-  if (audio.paused) audio.play();
+  if (audio.paused) audio.play().catch(() => {});
   else audio.pause();
 }
 
-function next() { playIndex(current + 1); }
+function next() {
+  cancelCrossfade();
+  playIndex(current + 1);
+}
 function prev() {
+  cancelCrossfade();
   if (audio.currentTime > 3) { audio.currentTime = 0; return; }
   playIndex(current - 1);
 }
 
-audio.addEventListener('play', () => {
+onAudio('play', () => {
   btnPlay.innerHTML = icon('pause');
   npThumb.classList.add('playing');
   const npxPlay = $('npx-play');
   if (npxPlay) npxPlay.innerHTML = icon('pause');
+  updateMiniPlayIcon();
   if (!audioCtx) ensureAnalyser();
   audioCtx?.resume?.();
+  if (settings.crossfade > 0 && !crossfade) prepareNextDeck();
+  syncMpris();
 });
-audio.addEventListener('pause', () => {
+onAudio('pause', () => {
+  if (crossfade) cancelCrossfade();
   btnPlay.innerHTML = icon('play');
   npThumb.classList.remove('playing');
   const npxPlay = $('npx-play');
   if (npxPlay) npxPlay.innerHTML = icon('play');
+  updateMiniPlayIcon();
+  syncMpris();
 });
-audio.addEventListener('ended', () => {
+onAudio('ended', () => {
+  if (crossfade) { finishCrossfade(); return; }
   if (repeatMode === 'one') {
     audio.currentTime = 0;
-    audio.play();
+    audio.play().catch(() => {});
     return;
   }
-  if (!settings.autoplayNext) {
+  const nextIndex = endNextIndex();
+  if (nextIndex == null) {
     stopPlayback();
     return;
   }
-  if (repeatMode === 'all' && current === queue.length - 1) playIndex(0);
-  else next();
+  if (prepared && prepared.index === nextIndex) {
+    if (!swapToPrepared()) playIndex(nextIndex);
+  } else {
+    playIndex(nextIndex);
+  }
 });
 
 // ---------- repeat & mute ----------
@@ -1830,6 +2298,7 @@ function applyRepeat() {
   btnRepeat.title = `Repeat: ${repeatMode} (R)`;
   btnRepeat.innerHTML = icon('repeat') + (repeatMode === 'one' ? '<span class="r-one">1</span>' : '');
   localStorage.setItem('openwave:repeat', repeatMode);
+  syncMpris(true);
 }
 
 btnRepeat.addEventListener('click', () => {
@@ -1847,22 +2316,29 @@ function updateMuteIcon() {
 }
 
 btnMute.addEventListener('click', () => {
-  audio.muted = !audio.muted;
+  const muted = !(deckA.muted || deckB.muted);
+  for (const deck of [deckA, deckB]) deck.muted = muted;
   updateMuteIcon();
 });
 updateMuteIcon();
 
-audio.addEventListener('loadedmetadata', () => {
+onAudio('loadedmetadata', () => {
   if (pendingSeek != null && isFinite(audio.duration) && audio.duration > 0) {
     try { audio.currentTime = Math.min(pendingSeek, Math.max(audio.duration - 1, 0)); } catch { /* ignore */ }
     pendingSeek = null;
   }
+  miniTotal.textContent = isFinite(audio.duration) ? fmtTime(audio.duration) : '0:00';
 });
 
 // stream URLs can expire between sessions — retry once with a fresh resolve
-audio.addEventListener('error', () => {
+onAudio('error', () => {
   const track = queue[current];
   if (!track || !audio.src) return;
+  if (track.source === 'local') {
+    setStatus(`Couldn't read “${track.title}” — the file may have moved. Rescan your folders.`);
+    btnPlay.innerHTML = icon('play');
+    return;
+  }
   audio.removeAttribute('src');
   playIndex(current);
 });
@@ -1886,6 +2362,54 @@ function removeAt(i) {
   refreshUpNext();
 }
 
+// ---------- mini player ----------
+let isMini = false;
+
+function updateMiniPlayIcon() {
+  if (!miniPlay) return;
+  miniPlay.innerHTML = icon(audio.paused ? 'play' : 'pause');
+  miniPlay.title = audio.paused ? 'Play' : 'Pause';
+}
+
+function setMini(enabled) {
+  isMini = !!enabled;
+  document.body.classList.toggle('mini', isMini);
+  miniPlayer.hidden = !isMini;
+  btnMini.classList.toggle('active', isMini);
+  if (window.api.windowControls?.setMini) window.api.windowControls.setMini(isMini);
+  if (isMini) {
+    const track = queue[current];
+    if (track) {
+      miniThumb.src = artFor(track);
+      miniTitle.textContent = track.title;
+      miniChannel.textContent = track.channel;
+    } else {
+      miniThumb.src = LOCAL_ART;
+      miniTitle.textContent = 'Nothing playing';
+      miniChannel.textContent = '';
+    }
+    updateMiniPlayIcon();
+    miniCurrent.textContent = fmtTime(audio.currentTime || 0);
+    miniTotal.textContent = isFinite(audio.duration) ? fmtTime(audio.duration) : '0:00';
+  }
+}
+
+btnMini.addEventListener('click', () => setMini(true));
+miniExpand.addEventListener('click', () => setMini(false));
+miniPlay.addEventListener('click', togglePlay);
+miniPrev.addEventListener('click', prev);
+miniNext.addEventListener('click', next);
+miniSeek.addEventListener('input', () => {
+  if (crossfade) cancelCrossfade();
+  isSeeking = true;
+  updateRangeFill(miniSeek);
+});
+miniSeek.addEventListener('change', () => {
+  if (isFinite(audio.duration)) audio.currentTime = (miniSeek.value / 1000) * audio.duration;
+  isSeeking = false;
+  updateRangeFill(miniSeek);
+});
+
 // ---------- player bar interactions ----------
 btnLike.addEventListener('click', () => {
   toggleLike(queue[current]);
@@ -1897,13 +2421,24 @@ btnPlay.addEventListener('click', togglePlay);
 btnNext.addEventListener('click', next);
 btnPrev.addEventListener('click', prev);
 
-audio.addEventListener('timeupdate', () => {
+onAudio('timeupdate', () => {
+  if (crossfade) tickCrossfade();
+  if (!crossfade && settings.crossfade > 0 && !isSeeking && isFinite(audio.duration)
+      && audio.duration - audio.currentTime <= settings.crossfade
+      && prepared && prepared.index === endNextIndex()) {
+    startCrossfade();
+  }
+
   if (!isSeeking && isFinite(audio.duration)) {
     seek.value = Math.round((audio.currentTime / audio.duration) * 1000);
     updateRangeFill(seek);
     timeCurrent.textContent = fmtTime(audio.currentTime);
     updateTimeTotal();
     updateBuffered();
+    miniSeek.value = Math.round((audio.currentTime / audio.duration) * 1000);
+    updateRangeFill(miniSeek);
+    miniCurrent.textContent = fmtTime(audio.currentTime);
+    miniTotal.textContent = fmtTime(audio.duration);
     if (!npExpand.hidden && !npxSeeking) {
       const ns = $('npx-seek');
       ns.value = Math.round((audio.currentTime / audio.duration) * 1000);
@@ -1927,6 +2462,7 @@ audio.addEventListener('timeupdate', () => {
       duration: audio.duration || queue[current].duration || 0,
     }));
   }
+  syncMpris();
 });
 
 // buffered-range indicator on the seek bar
@@ -1935,8 +2471,8 @@ function updateBuffered() {
   const end = audio.buffered.end(audio.buffered.length - 1);
   seek.style.setProperty('--buffered', Math.min(100, (end / audio.duration) * 100) + '%');
 }
-audio.addEventListener('progress', updateBuffered);
-audio.addEventListener('loadedmetadata', updateBuffered);
+onAudio('progress', updateBuffered);
+onAudio('loadedmetadata', updateBuffered);
 
 // click the total time to flip between total and remaining (-m:ss)
 let showRemaining = localStorage.getItem('openwave:timermode') === 'remaining';
@@ -1961,7 +2497,12 @@ function updateRangeFill(input) {
   input.style.setProperty('--fill', pct + '%');
 }
 
-seek.addEventListener('input', () => { isSeeking = true; updateRangeFill(seek); });seek.addEventListener('change', () => {
+seek.addEventListener('input', () => {
+  if (crossfade) cancelCrossfade();
+  isSeeking = true;
+  updateRangeFill(seek);
+});
+seek.addEventListener('change', () => {
   if (isFinite(audio.duration)) {
     audio.currentTime = (seek.value / 1000) * audio.duration;
   }
@@ -1989,31 +2530,41 @@ function attachSeekPreview(input) {
 attachSeekPreview(seek);
 attachSeekPreview($('npx-seek'));
 
-volume.addEventListener('input', () => {
-  if (audio.muted && volume.value > 0) audio.muted = false; // moving the slider unmutes
-  audio.volume = volume.value / 100;
-  localStorage.setItem('openwave:volume', volume.value);
+function applyVolume(percent) {
+  masterVolume = Math.min(1, Math.max(0, Number(percent) / 100));
+  for (const deck of [deckA, deckB]) deck.volume = masterVolume;
+  if (crossfade) crossfade.master = masterVolume;
+  localStorage.setItem('openwave:volume', String(percent));
+  volume.value = percent;
   updateRangeFill(volume);
   updateMuteIcon();
+  syncMpris(true);
+}
+
+volume.addEventListener('input', () => {
+  if (audio.muted && volume.value > 0) {
+    for (const deck of [deckA, deckB]) deck.muted = false;
+  }
+  applyVolume(Number(volume.value));
 });
 
 function nudgeVolume(delta) {
   const v = Math.min(100, Math.max(0, Number(volume.value) + delta));
-  if (audio.muted && v > 0) audio.muted = false;
-  volume.value = v;
-  audio.volume = v / 100;
-  localStorage.setItem('openwave:volume', String(v));
-  updateRangeFill(volume);
-  updateMuteIcon();
+  if (audio.muted && v > 0) {
+    for (const deck of [deckA, deckB]) deck.muted = false;
+  }
+  applyVolume(v);
   setStatus(`Volume ${v}%`);
 }
-audio.volume = (Number(localStorage.getItem('openwave:volume')) || 80) / 100;
-volume.value = audio.volume * 100;
+masterVolume = (Number(localStorage.getItem('openwave:volume')) || 80) / 100;
+for (const deck of [deckA, deckB]) deck.volume = masterVolume;
+volume.value = masterVolume * 100;
 updateRangeFill(volume);
 
 // keyboard shortcuts
 document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'Escape' && isMini) { setMini(false); return; }
   if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
   else if (e.key === 'n') next();
   else if (e.key === 'p') prev();
@@ -2051,7 +2602,7 @@ function fillNpExpand() {
   if (!track) return;
   $('npx-title').textContent = track.title;
   $('npx-channel').textContent = track.channel;
-  $('npx-thumb').src = track.thumb || `https://i.ytimg.com/vi/${track.id}/hqdefault.jpg`;
+  $('npx-thumb').src = artFor(track);
   $('npx-play').innerHTML = icon(audio.paused ? 'play' : 'pause');
   refreshNpLike();
   renderNpxQueue();
@@ -2360,7 +2911,7 @@ function renderUpNext() {
     li.tabIndex = 0;
     li.title = `Play “${track.title}”`;
     const img = document.createElement('img');
-    img.src = track.thumb;
+    img.src = artFor(track);
     img.alt = '';
     img.loading = 'lazy';
     const meta = document.createElement('div');
@@ -2462,11 +3013,13 @@ function ensureAnalyser() {
   if (audioCtx) { audioCtx.resume?.(); return true; }
   try {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const src = audioCtx.createMediaElementSource(audio);
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.82;
-    src.connect(analyser);
+    for (const deck of [deckA, deckB]) {
+      const src = audioCtx.createMediaElementSource(deck);
+      src.connect(analyser);
+    }
     analyser.connect(audioCtx.destination);
     vizData = new Uint8Array(analyser.frequencyBinCount);
     return true;
@@ -2611,7 +3164,7 @@ function setSource(src) {
   localStorage.setItem('openwave:source', src);
   $('src-youtube').classList.toggle('active', src === 'youtube');
   $('src-soundcloud').classList.toggle('active', src === 'soundcloud');
-  searchInput.placeholder = src === 'youtube' ? 'Search YouTube' : 'Search SoundCloud';
+  searchInput.placeholder = src === 'youtube' ? 'Search YouTube or paste a link' : 'Search SoundCloud or paste a link';
 }
 
 $('src-youtube').addEventListener('click', () => setSource('youtube'));
@@ -2648,7 +3201,8 @@ function renderRailPlaylists() {
   const box = $('rail-playlists');
   if (!box) return;
   box.textContent = '';
-  for (const pl of playlists.slice(0, 5)) {
+  const recent = [...playlists].sort((a, b) => (Number(b.lastPlayed) || 0) - (Number(a.lastPlayed) || 0));
+  for (const pl of recent.slice(0, 5)) {
     const b = document.createElement('button');
     b.className = 'rail-pl' + (view.type === 'playlist' && view.name === pl.name ? ' active' : '');
     b.title = `${pl.name} — ${pl.tracks.length} song${pl.tracks.length === 1 ? '' : 's'}`;
@@ -2811,6 +3365,57 @@ $('import-file').addEventListener('change', (e) => {
   e.target.value = '';
 });
 
+// ---------- MPRIS (Linux media keys / lock screen / GNOME shell) ----------
+function mprisSnapshot() {
+  const track = queue[current] || null;
+  const atEnd = current >= queue.length - 1;
+  return {
+    status: !track || !audio.src ? 'Stopped' : audio.paused ? 'Paused' : 'Playing',
+    track,
+    index: current,
+    position: isFinite(audio.currentTime) ? audio.currentTime : 0,
+    volume: masterVolume,
+    loop: repeatMode,
+    canNext: !!track && (!atEnd || repeatMode === 'all'),
+    canPrevious: current > 0,
+  };
+}
+
+function syncMpris(force = false) {
+  if (!window.api.updateMpris) return;
+  const now = Date.now();
+  if (!force && now - mprisSentAt < 900) return;
+  mprisSentAt = now;
+  window.api.updateMpris(mprisSnapshot());
+}
+
+if (window.api.onMprisCommand) {
+  window.api.onMprisCommand((command) => {
+    if (!command || !command.type) return;
+    if (command.type === 'play') {
+      if (!audio.src && queue[current]) togglePlay();
+      else if (audio.paused) audio.play().catch(() => {});
+    } else if (command.type === 'pause' && !audio.paused) audio.pause();
+    else if (command.type === 'playpause') togglePlay();
+    else if (command.type === 'stop') stopPlayback();
+    else if (command.type === 'next') next();
+    else if (command.type === 'previous') prev();
+    else if (command.type === 'seekBy') {
+      if (isFinite(audio.duration)) {
+        audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + Number(command.value || 0)));
+      }
+    } else if (command.type === 'seekTo') {
+      if (isFinite(audio.duration)) audio.currentTime = Math.min(audio.duration, Math.max(0, Number(command.value || 0)));
+    } else if (command.type === 'volume') {
+      applyVolume(Math.round(Math.max(0, Math.min(1, Number(command.value) || 0)) * 100));
+    } else if (command.type === 'loop') {
+      repeatMode = command.value === 'Track' ? 'one' : command.value === 'Playlist' ? 'all' : 'off';
+      applyRepeat();
+    }
+    syncMpris(true);
+  });
+}
+
 // ---------- boot ----------
 applySettings();
 applyRail();
@@ -2818,11 +3423,14 @@ loadState();
 loadPlaylists();
 loadLiked();
 loadRecent();
+loadLocal();
 updateRailBadges();
 setSource(musicSource);
 setView('home');
 refreshNpLike();
+refreshYtdlpStatus();
 bootSystemCheck();
+syncMpris(true);
 
 // resume last session: show the paused track and where it stopped
 try {
@@ -2831,7 +3439,7 @@ try {
     const track = queue[current];
     npTitle.textContent = track.title;
     npChannel.textContent = track.channel;
-    npThumb.src = track.thumb || `https://i.ytimg.com/vi/${track.id}/hqdefault.jpg`;
+    npThumb.src = artFor(track);
     npThumb.hidden = false;
     timeCurrent.textContent = fmtTime(r.position || 0);
     if (r.duration) {

@@ -8,7 +8,7 @@
 
 No accounts · No ads · No subscriptions · No telemetry
 
-[![Latest release](https://img.shields.io/badge/release-v0.9.0-2ea44f)](https://github.com/molxxt/openwave/releases)
+[![Latest release](https://img.shields.io/badge/release-v0.9.2-2ea44f)](https://github.com/molxxt/openwave/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey)](#download)
 
@@ -32,18 +32,25 @@ custom accent colors, and a floating player bar — all of it yours to tweak.
 ## 🎧 What it does
 
 OpenWave is a desktop music player built with **Electron** and powered by
-**[yt-dlp](https://github.com/yt-dlp/yt-dlp)**. Search for anything on YouTube or
-SoundCloud and stream the audio instantly — no accounts, no ads, no tracking.
-Your playlists, likes and history stay on your computer.
+**[yt-dlp](https://github.com/yt-dlp/yt-dlp)**. Search YouTube or SoundCloud,
+paste a link, or point it at the music already on your disk. No accounts, no ads,
+no tracking — your playlists, likes, history and local library stay on your computer.
 
-- 🔍 **Search YouTube & SoundCloud** — one click to switch sources
+- 🔍 **Search or paste a link** — YouTube and SoundCloud share one search field; drop in a song, album or playlist URL and it queues up
+- 💽 **Local music library** — add folders of MP3, FLAC, M4A, OGG, Opus, WAV and more; OpenWave reads their tags and never uploads anything
 - 🖥️ **Expanded player** — big artwork, live spectrum visualizer, your queue beside it
 - 📋 **Playlists & queue** — drag & drop from search, drag to reorder, a pinned now-playing card, and an up-next popover in the player bar
+- 🎚️ **Crossfade or gapless** — blend tracks over 3, 6 or 9 seconds, or hand off with no gap at all
+- 📌 **Mini player** — shrink to a compact always-on-top window and keep controls within reach
+- 🎛️ **System media controls** — MPRIS on Linux (GNOME, KDE and friends), with track info, play/pause, seek, next/prev and volume
+- 🕘 **Recently played sidebar** — playlists you actually played rise to the top; history is one click away
+- 🪟 **Remembers your window** — size and maximized state come back on the next launch (position too on X11; Wayland compositors choose placement)
+- 🩺 **yt-dlp health + updater** — see which binary is in use and update it from Settings if a site stops working
 - ❤️ **Liked songs & recommendations** — based on what you actually play
 - ⏯️ **Resume playback** — picks up where you left off, down to the second
 - ⌨️ **Keyboard first** — `Space` play/pause · `N`/`P` next/prev · `←`/`→` seek · `↑`/`↓` volume · `E` expanded player · `U` up next · `?` all shortcuts
 - 🌙 Sleep timer ready · 🌐 YouTube/SoundCloud source toggle · 🔔 Update checker
-- 🎨 **Make it yours** — 3 themes, 3 roundness presets, custom accent color, collapsible sidebar
+- 🎨 **Make it yours** — 3 themes, 3 roundness presets, custom accent color, collapsible sidebar, interface scaling
 
 ## ⬇️ Download
 
@@ -62,8 +69,10 @@ Grab the latest build from the
 > **Windows note:** OpenWave isn't code-signed (signing costs money), so
 > SmartScreen may warn on first run — click *More info → Run anyway*.
 
-> **Linux note:** a bundled yt-dlp ships with the app, but if playback ever
-> breaks, updating your system copy helps too: `sudo yt-dlp -U`
+> **yt-dlp note:** a bundled yt-dlp ships with the app. If a site changes and
+> playback breaks, open **Settings → Playback → Update yt-dlp**; OpenWave writes
+> the update to its own data folder, verifies that it runs, and rolls back if it
+> doesn't. A system copy is used automatically when no bundled binary is available.
 
 ## 🔨 Build from source
 
