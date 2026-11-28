@@ -97,6 +97,7 @@ const ICONS = {
   volume: '<path d="M4 9.8v4.4c0 .55.45 1 1 1h2.6l3.8 3.3c.65.56 1.6.1 1.6-.75V6.25c0-.85-.95-1.31-1.6-.75L7.6 8.8H5c-.55 0-1 .45-1 1z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.8 9.2a4 4 0 0 1 0 5.6M18.2 7a7 7 0 0 1 0 10"/>',
   mute: '<path d="M4 9.8v4.4c0 .55.45 1 1 1h2.6l3.8 3.3c.65.56 1.6.1 1.6-.75V6.25c0-.85-.95-1.31-1.6-.75L7.6 8.8H5c-.55 0-1 .45-1 1z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9.5l5 5M21 9.5l-5 5"/>',
   queue: '<rect x="3.5" y="5.4" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="10.75" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="16.1" width="9" height="2.5" rx="1.25"/><path d="M18.6 12.4v6.7c0 .77.85 1.24 1.5.83l4.5-2.85a.98.98 0 0 0 0-1.66l-4.5-2.85c-.65-.41-1.5.06-1.5.83z"/>',
+  playlist: '<rect x="3.5" y="5.4" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="10.75" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="16.1" width="9" height="2.5" rx="1.25"/><path d="M18.6 12.4v6.7c0 .77.85 1.24 1.5.83l4.5-2.85a.98.98 0 0 0 0-1.66l-4.5-2.85c-.65-.41-1.5.06-1.5.83z"/>',
 };
 function icon(name) {
   return `<svg class="ic" viewBox="0 0 24 24">${ICONS[name]}</svg>`;
@@ -2607,6 +2608,25 @@ function updateRailBadges() {
   if (l) l.textContent = likedSongs.length ? (likedSongs.length > 99 ? '99+' : likedSongs.length) : '';
 }
 
+function railPlaylistCover(pl) {
+  const cover = document.createElement('span');
+  cover.className = 'rail-pl-cover';
+  if (pl.cover) {
+    const img = document.createElement('img');
+    img.src = pl.cover;
+    img.alt = '';
+    img.addEventListener('error', () => {
+      cover.innerHTML = icon('playlist');
+      cover.classList.add('is-default');
+    });
+    cover.append(img);
+  } else {
+    cover.innerHTML = icon('playlist');
+    cover.classList.add('is-default');
+  }
+  return cover;
+}
+
 function renderRailPlaylists() {
   const box = $('rail-playlists');
   if (!box) return;
@@ -2614,8 +2634,13 @@ function renderRailPlaylists() {
   for (const pl of playlists.slice(0, 5)) {
     const b = document.createElement('button');
     b.className = 'rail-pl' + (view.type === 'playlist' && view.name === pl.name ? ' active' : '');
-    b.textContent = trunc(pl.name, 22);
     b.title = `${pl.name} — ${pl.tracks.length} song${pl.tracks.length === 1 ? '' : 's'}`;
+    b.setAttribute('aria-label', b.title);
+    b.append(railPlaylistCover(pl));
+    const name = document.createElement('span');
+    name.className = 'rail-pl-name';
+    name.textContent = trunc(pl.name, 22);
+    b.append(name);
     b.addEventListener('click', () => setView('playlist', pl.name));
     b.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -2634,8 +2659,16 @@ function renderRailPlaylists() {
   }
   if (playlists.length > 5) {
     const more = document.createElement('button');
-    more.className = 'rail-pl';
-    more.textContent = `… ${playlists.length - 5} more`;
+    more.className = 'rail-pl rail-pl-more';
+    more.title = `Show all ${playlists.length} playlists`;
+    more.setAttribute('aria-label', more.title);
+    const cover = document.createElement('span');
+    cover.className = 'rail-pl-cover more';
+    cover.textContent = '…';
+    const name = document.createElement('span');
+    name.className = 'rail-pl-name';
+    name.textContent = `${playlists.length - 5} more`;
+    more.append(cover, name);
     more.addEventListener('click', () => setView('playlists'));
     box.append(more);
   }
