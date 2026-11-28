@@ -1373,6 +1373,19 @@ function openCtxMenu(x, y, track) {
   }, 'plus'));
   ctxmenu.append(ctxItem('Add to queue', () => addToQueue(track), 'plus'));
 
+  const currentPlaylist = view.type === 'playlist'
+    ? playlists.find(p => p.name === view.name) : null;
+  const inCurrentPlaylist = currentPlaylist
+    && currentPlaylist.tracks.some(t => t.id === track.id);
+
+  if (inCurrentPlaylist) {
+    ctxmenu.append(ctxSep());
+    ctxmenu.append(ctxItem('Remove from playlist', () => {
+      removeFromPlaylist(currentPlaylist, track);
+      closeCtxMenu();
+    }, 'minus'));
+  }
+
   ctxmenu.append(ctxSep());
   ctxmenu.append(ctxDim('Add to playlist'));
 
@@ -1383,6 +1396,7 @@ function openCtxMenu(x, y, track) {
     icon(isLiked(track.id) ? 'heart' : 'heartO')
   ));
   for (const pl of playlists) {
+    if (pl === currentPlaylist) continue;
     ctxmenu.append(ctxItem(pl.name, () => {
       pl.tracks.push({ ...track });
       savePlaylists();
