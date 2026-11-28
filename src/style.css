@@ -202,9 +202,9 @@ body.rail-expanded { --rail-w: 196px; }
   color: var(--text);
   font-size: 13.5px;
   outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s;
 }
-#search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+#search-input:focus { border-color: var(--accent); outline: none; box-shadow: none; }
 #search-input::placeholder { color: var(--text-dim); }
 
 /* source toggle (YT / SC) inside the search pill */

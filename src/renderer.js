@@ -150,7 +150,7 @@ function loadRecent() {
 // ---------- settings ----------
 const ACCENT_PRESETS = ['#a5a6f6', '#8fd3f6', '#8fe3b0', '#f6a5c0', '#f6c46b', '#f68c6b'];
 // ---------- search ----------
-const SETTINGS_DEFAULTS = { accent: '#a5a6f6', autoplayNext: true, theme: 'dark', roundness: 'default' };
+const SETTINGS_DEFAULTS = { accent: '#a5a6f6', autoplayNext: true, theme: 'dark', roundness: 'default', scale: 1 };
 let settings = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem('openwave:settings'));
@@ -184,6 +184,9 @@ function applySettings() {
   root.dataset.theme = theme;
   root.classList.toggle('r-sharp', settings.roundness === 'sharp');
   root.classList.toggle('r-round', settings.roundness === 'round');
+  const scale = Math.min(1.5, Math.max(0.8, Number(settings.scale) || 1));
+  settings.scale = scale;
+  if (window.api.setZoom) window.api.setZoom(scale);
   window.api.setBackground(theme);
 }
 
@@ -1168,6 +1171,10 @@ function renderSettings() {
   for (const b of document.querySelectorAll('#round-seg button')) {
     b.classList.toggle('active', (settings.roundness || 'default') === b.dataset.round);
   }
+  // interface scale segmented control
+  for (const b of document.querySelectorAll('#scale-seg button')) {
+    b.classList.toggle('active', Math.abs((Number(settings.scale) || 1) - Number(b.dataset.scale)) < 0.001);
+  }
   const sw = $('accent-swatches');
   sw.textContent = '';
   for (const c of ACCENT_PRESETS) {
@@ -1242,6 +1249,16 @@ for (const b of document.querySelectorAll('#round-seg button')) {
     saveSettings();
     applySettings();
     renderSettings();
+  });
+}
+
+for (const b of document.querySelectorAll('#scale-seg button')) {
+  b.addEventListener('click', () => {
+    settings.scale = Number(b.dataset.scale);
+    saveSettings();
+    applySettings();
+    renderSettings();
+    setStatus(`Interface scale set to ${Math.round(settings.scale * 100)}%.`);
   });
 }
 

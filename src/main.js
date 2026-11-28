@@ -436,6 +436,12 @@ ipcMain.handle('updates:check', async () => {
   };
 });
 
+// page zoom used by the Interface scale setting
+ipcMain.on('ui:setZoom', (event, factor) => {
+  const f = Math.min(1.5, Math.max(0.8, Number(factor) || 1));
+  if (!event.sender.isDestroyed()) event.sender.setZoomFactor(f);
+});
+
 // keep the window's background color in sync with the chosen theme (no startup flash)
 ipcMain.on('theme:background', (_event, theme) => {
   if (!mainWindow || ROUNDED_WINDOW) return; // keep the alpha channel intact

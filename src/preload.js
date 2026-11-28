@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('api', {
   setYtCookies: (browser) => ipcRenderer.invoke('ytcookies:set', browser),
   getYtCookies: () => ipcRenderer.invoke('ytcookies:get'),
   setBackground: (theme) => ipcRenderer.send('theme:background', theme),
+  setZoom: (factor) => ipcRenderer.send('ui:setZoom', factor),
   resolveStream: (track) => ipcRenderer.invoke('stream:resolve', track),
   openExternal: (url) => ipcRenderer.invoke('app:openExternal', url),
   platform: process.platform,
