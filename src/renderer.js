@@ -3465,12 +3465,21 @@ async function initDiscord() {
   applyDiscordSettings();
 }
 
+function discordArt(track) {
+  let src = artFor(track);
+  if (!/^https:\/\//i.test(src)) return null;
+  // YouTube's small default is 320x180; the hq variant is the safe floor.
+  if (track.source === 'youtube') src = src.replace(/\/(?:mq|sd|maxres)default\.jpg/i, '/hqdefault.jpg');
+  return src;
+}
+
 function discordSnapshot() {
   const track = queue[current];
   if (!track || !audio.src) return null;
   return {
     title: track.title,
     artist: track.channel,
+    art: discordArt(track),
     playing: !audio.paused,
     position: Number.isFinite(audio.currentTime) ? audio.currentTime : 0,
     duration: Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (Number(track.duration) || 0),

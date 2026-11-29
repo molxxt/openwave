@@ -96,9 +96,10 @@ chmod +x build/yt-dlp-linux
 ## 💬 Discord Rich Presence
 
 OpenWave can show the current song on your Discord profile. It is **off by
-default** and only shares the track title, artist, play/pause state and
-playback position. Nothing about your account, playlists, library or listening
-history is sent anywhere.
+default** and only shares the track title, artist, album-art URL for streaming
+tracks, play/pause state and playback position. Local files use the OpenWave
+icon instead of sending a local image. Nothing about your account, playlists,
+library or listening history is sent anywhere.
 
 Enable it in **Settings → Integrations**. Rich Presence uses the Discord
 desktop app over its local IPC socket; Discord in a browser is not enough.

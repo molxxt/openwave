@@ -75,20 +75,35 @@ function clean(value, fallback) {
   return text.slice(0, 128);
 }
 
+function cleanImage(value) {
+  const url = String(value == null ? '' : value).trim();
+  if (!/^https:\/\//i.test(url)) return '';
+  return url.slice(0, 2048);
+}
+
 /** Turn the tiny renderer snapshot into a Discord activity object. */
 function buildActivity(state) {
   if (!state || !state.title) return null;
   const playing = !!state.playing;
   const artist = clean(state.artist || 'OpenWave', 'OpenWave');
+  const title = clean(state.title, 'Unknown track');
+  const art = cleanImage(state.art);
   const position = Number(state.position);
   const duration = Number(state.duration);
+  const assets = {
+    large_image: art || 'openwave',
+    large_text: art ? title : 'OpenWave',
+  };
+  if (art) {
+    assets.small_image = 'openwave';
+    assets.small_text = 'OpenWave';
+  }
   const activity = {
-    details: clean(state.title, 'Unknown track'),
+    type: 2, // Listening
+    details: title,
     state: playing ? artist : clean(`${artist} · Paused`, 'Paused'),
-    assets: {
-      large_image: 'openwave',
-      large_text: 'OpenWave',
-    },
+    status_display_type: 2, // show the song title in Discord's status text
+    assets,
     instance: false,
     buttons: [{ label: 'Get OpenWave', url: GITHUB_URL }],
   };
@@ -188,7 +203,7 @@ function createDiscordPresence({ onStatus, retryMs = RETRY_MS, socketPaths = nul
     const key = JSON.stringify(payload);
     if (key === lastSent) return;
     const now = Date.now();
-    const stateKey = payload ? `${payload.details}\u0000${payload.state}` : null;
+    const stateKey = payload ? `${payload.details}\u0000${payload.state}\u0000${payload.assets?.large_image || ''}` : null;
     if (payload && stateKey === lastSentState && now - lastSentAt < ACTIVITY_INTERVAL) {
       if (!rateTimer) {
         rateTimer = setTimeout(() => {
@@ -375,6 +390,7 @@ function createDiscordPresence({ onStatus, retryMs = RETRY_MS, socketPaths = nul
       ? {
           title: String(next.title || '').slice(0, 256),
           artist: String(next.artist || '').slice(0, 256),
+          art: String(next.art || '').slice(0, 2048),
           playing: !!next.playing,
           position: Number(next.position),
           duration: Number(next.duration),
