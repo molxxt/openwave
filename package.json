@@ -7,6 +7,7 @@
   "author": "OpenWave contributors",
   "scripts": {
     "start": "electron .",
+    "welcome": "electron . --user-data-dir=\"$(mktemp -d /tmp/openwave-welcome-XXXXXX)\"",
     "dist": "electron-builder"
   },
   "devDependencies": {

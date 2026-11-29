@@ -86,34 +86,129 @@
 
   <!-- ======= main: one view at a time ======= -->
   <main id="content">
+    <!-- first-run onboarding -->
+    <section id="view-welcome" class="view" hidden aria-labelledby="onboard-title">
+      <div class="onboard-shell">
+        <div class="onboard-intro">
+          <div class="onboard-mark">
+            <svg class="logo-mark" viewBox="0 0 100 100" aria-hidden="true">
+              <g stroke="currentColor" fill="none">
+                <circle cx="50" cy="50" r="28" stroke-width="13" stroke-dasharray="48.643 10" transform="rotate(160.15 50 50)"/>
+                <circle cx="50" cy="50" r="11" stroke-width="6.5" stroke-dasharray="16.038 7" transform="rotate(168.07 50 50)"/>
+              </g>
+              <circle cx="50" cy="50" r="4.6" fill="currentColor"/>
+            </svg>
+          </div>
+          <p class="onboard-eyebrow">First-time setup</p>
+          <h1 class="onboard-title" id="onboard-title" tabindex="-1"><span>Welcome to</span> <span class="onboard-title-name">OpenWave</span></h1>
+          <p class="onboard-lead">Three quick choices and you're in. You can change any of them later in Settings.</p>
+          <p class="onboard-assure">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+            No account, no telemetry. Your library stays here.
+          </p>
+        </div>
+
+        <div class="onboard-setup">
+          <div class="onboard-topline">
+            <nav class="onboard-steps" aria-label="Setup steps">
+              <button type="button" class="onboard-step active" data-onboard-step="0" aria-controls="onboard-panel-0" aria-current="step">
+                <span class="onboard-step-num">1</span><span>Source</span>
+              </button>
+              <button type="button" class="onboard-step" data-onboard-step="1" aria-controls="onboard-panel-1">
+                <span class="onboard-step-num">2</span><span>Library</span>
+              </button>
+              <button type="button" class="onboard-step" data-onboard-step="2" aria-controls="onboard-panel-2">
+                <span class="onboard-step-num">3</span><span>Look</span>
+              </button>
+            </nav>
+            <button type="button" class="onboard-skip" id="onboard-skip">Skip setup</button>
+          </div>
+
+          <div class="onboard-panels">
+            <section class="onboard-panel" id="onboard-panel-0" data-onboard-panel="0" aria-labelledby="onboard-source-title">
+              <h2 class="onboard-panel-title" id="onboard-source-title" tabindex="-1">Choose a source</h2>
+              <p class="onboard-panel-lead">This becomes your default search. You can switch anytime from the search bar.</p>
+              <div class="onboard-sources" role="group" aria-label="Default music source">
+                <button type="button" class="onboard-source active" id="onboard-youtube" data-onboard-source="youtube" aria-pressed="true">
+                  <span class="onboard-source-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.4 9.1v5.8l5.2-2.9z"/></svg></span>
+                  <span class="onboard-source-text"><strong>YouTube</strong><small>Search and stream</small></span>
+                  <span class="onboard-source-check"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                </button>
+                <button type="button" class="onboard-source" id="onboard-soundcloud" data-onboard-source="soundcloud" aria-pressed="false">
+                  <span class="onboard-source-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M7.4 17.4h10.1a3.3 3.3 0 0 0 .1-6.6 4.7 4.7 0 0 0-8.8-1.3 3.9 3.9 0 0 0-1.4 7.9z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M6.4 15.1v3.8M4 14.2v4.7"/></svg></span>
+                  <span class="onboard-source-text"><strong>SoundCloud</strong><small>Independent tracks</small></span>
+                  <span class="onboard-source-check"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                </button>
+              </div>
+            </section>
+
+            <section class="onboard-panel" id="onboard-panel-1" data-onboard-panel="1" aria-labelledby="onboard-folder-title" hidden>
+              <h2 class="onboard-panel-title" id="onboard-folder-title" tabindex="-1">Add your local music</h2>
+              <p class="onboard-panel-lead">Optional. Play FLAC, MP3, M4A, OGG, OPUS or WAV alongside your streams.</p>
+              <button type="button" class="onboard-folder" id="onboard-folder">
+                <span class="onboard-folder-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M3.5 7.5c0-.8.65-1.5 1.45-1.5h4c.45 0 .88.2 1.17.55l.95 1.15h7.08c.8 0 1.45.7 1.45 1.5v8.3c0 .8-.65 1.5-1.45 1.5H4.95c-.8 0-1.45-.7-1.45-1.5v-10z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M12 12.2v4.2M9.9 14.3h4.2"/></svg></span>
+                <span class="onboard-folder-copy">
+                  <strong id="onboard-folder-label">Choose a folder</strong>
+                  <small id="onboard-folder-note">FLAC, MP3, M4A, OGG, OPUS or WAV</small>
+                </span>
+                <span class="onboard-folder-action" id="onboard-folder-action">Browse</span>
+              </button>
+              <p class="onboard-panel-note">You can add more folders later from Local.</p>
+            </section>
+
+            <section class="onboard-panel" id="onboard-panel-2" data-onboard-panel="2" aria-labelledby="onboard-look-title" hidden>
+              <h2 class="onboard-panel-title" id="onboard-look-title" tabindex="-1">Choose a look</h2>
+              <p class="onboard-panel-lead">A calm surface and one accent color. Both can be changed later.</p>
+              <div class="onboard-look">
+                <div class="onboard-look-group">
+                  <h3>Theme</h3>
+                  <div class="onboard-themes" role="group" aria-label="Theme">
+                    <button type="button" class="onboard-theme active" data-onboard-theme="dark" aria-pressed="true">
+                      <span class="onboard-theme-preview" aria-hidden="true"></span>
+                      <span class="onboard-theme-label">Dark</span>
+                    </button>
+                    <button type="button" class="onboard-theme" data-onboard-theme="oled" aria-pressed="false">
+                      <span class="onboard-theme-preview" aria-hidden="true"></span>
+                      <span class="onboard-theme-label">OLED</span>
+                    </button>
+                    <button type="button" class="onboard-theme" data-onboard-theme="light" aria-pressed="false">
+                      <span class="onboard-theme-preview" aria-hidden="true"></span>
+                      <span class="onboard-theme-label">Light</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="onboard-look-group">
+                  <h3>Accent color</h3>
+                  <div class="onboard-accents">
+                    <div class="onboard-swatches" id="onboard-accent-swatches" role="group" aria-label="Accent color"></div>
+                    <label class="onboard-custom" title="Custom accent color">
+                      <input type="color" id="onboard-accent-custom" aria-label="Custom accent color" />
+                      <span>Custom</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="onboard-actions">
+            <button type="button" class="onboard-btn onboard-back" id="onboard-back" disabled>Back</button>
+            <span class="onboard-count" id="onboard-step-count" aria-live="polite">Step 1 of 3</span>
+            <button type="button" class="onboard-btn onboard-next" id="onboard-next">Next</button>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="onboard-close" id="onboard-close" title="Close window" aria-label="Close window">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+      </button>
+    </section>
+
     <!-- home: cards + recent + trending -->
     <section id="view-home" class="view">
       <div id="home-greet">
         <div class="greet-hi" id="greet-hi">Good evening</div>
         <div class="greet-sub" id="greet-sub"></div>
       </div>
-
-      <section id="welcome-card" class="welcome-card" aria-labelledby="welcome-title" hidden>
-        <div class="welcome-copy">
-          <div class="welcome-kicker">Welcome to OpenWave</div>
-          <h2 class="welcome-title" id="welcome-title">Start with something you love.</h2>
-          <p class="welcome-lead">Search a service for a song, or bring your own library along. OpenWave keeps the queue and playlists in one place.</p>
-        </div>
-        <div class="welcome-actions">
-          <button type="button" class="welcome-choice" id="welcome-youtube">
-            <span class="welcome-choice-icon"><svg class="ic" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM16 16l5 5"/></svg></span>
-            <span class="welcome-choice-text"><strong>Search YouTube</strong><small>Music, live sets and videos</small></span>
-          </button>
-          <button type="button" class="welcome-choice" id="welcome-soundcloud">
-            <span class="welcome-choice-icon"><svg class="ic" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M7.4 17.4h10.1a3.3 3.3 0 0 0 .1-6.6 4.7 4.7 0 0 0-8.8-1.3 3.9 3.9 0 0 0-1.4 7.9z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M6.4 15.1v3.8M4 14.2v4.7"/></svg></span>
-            <span class="welcome-choice-text"><strong>Search SoundCloud</strong><small>Independent tracks and mixes</small></span>
-          </button>
-          <button type="button" class="welcome-choice" id="welcome-local">
-            <span class="welcome-choice-icon"><svg class="ic" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3.5 7.5c0-.8.65-1.5 1.45-1.5h4c.45 0 .88.2 1.17.55l.95 1.15h7.08c.8 0 1.45.7 1.45 1.5v8.3c0 .8-.65 1.5-1.45 1.5H4.95c-.8 0-1.45-.7-1.45-1.5v-10z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 12.2v4.2M9.9 14.3h4.2"/></svg></span>
-            <span class="welcome-choice-text"><strong>Add a local folder</strong><small>FLAC, MP3, M4A and more</small></span>
-          </button>
-        </div>
-      </section>
 
       <div id="resume-hero" hidden></div>
       <div class="home-panel">
@@ -363,6 +458,7 @@
           <div class="set-row"><span>Recently played history</span><button class="set-btn" data-clear="recent">Clear</button></div>
           <div class="set-row"><span>Liked songs</span><button class="set-btn" data-clear="liked">Clear</button></div>
           <div class="set-row"><span>All playlists</span><button class="set-btn" data-clear="playlists">Delete all</button></div>
+          <div class="set-row"><span>Show the welcome screen again</span><button class="set-btn" id="btn-show-welcome">Show</button></div>
           <div class="set-row"><span>Everything (reset app)</span><button class="set-btn danger" data-clear="all">Reset</button></div>
           <h3 class="h3-gap">Backup & restore</h3>
           <div class="set-row">

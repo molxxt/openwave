@@ -69,6 +69,7 @@ git clone https://github.com/molxxt/openwave
 cd openwave
 npm install
 npm start        # run in dev
+npm run welcome  # first-run screen in a throwaway profile
 npm run dist     # build AppImage / tar.gz / Windows exes
 ```
 

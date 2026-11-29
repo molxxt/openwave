@@ -29,6 +29,9 @@ let proxyServer = null;
 let proxyPort = null;
 let miniMode = false;
 let miniWindowState = null;
+let welcomeMode = false;
+let welcomeWindowState = null;
+let windowAnimation = null;
 let windowSaveTimer = null;
 let mpris = null;
 let discord = null;
@@ -858,6 +861,117 @@ ipcMain.on('window:maximize', () => {
   else mainWindow.maximize();
 });
 
+// ------------------------------------------------------------
+// Welcome window
+// The first-run flow owns a smaller, centered window. We animate between
+// that size and the user's normal window instead of snapping, and keep the
+// normal geometry in memory so closing during setup never saves the small size.
+// ------------------------------------------------------------
+
+function easeOutCubic(t) {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function cancelWindowAnimation() {
+  if (!windowAnimation) return;
+  clearTimeout(windowAnimation.timer);
+  const resolve = windowAnimation.resolve;
+  windowAnimation = null;
+  resolve();
+}
+
+function animateWindowBounds(target, duration = 380) {
+  return new Promise((resolve) => {
+    cancelWindowAnimation();
+    if (!mainWindow || mainWindow.isDestroyed()) { resolve(); return; }
+    if (!duration) {
+      mainWindow.setBounds(target, false);
+      resolve();
+      return;
+    }
+    const start = mainWindow.getBounds();
+    const state = {
+      started: Date.now(),
+      timer: null,
+      resolve,
+    };
+    windowAnimation = state;
+    const tick = () => {
+      if (windowAnimation !== state) return;
+      if (!mainWindow || mainWindow.isDestroyed()) {
+        windowAnimation = null;
+        resolve();
+        return;
+      }
+      const t = Math.min(1, (Date.now() - state.started) / duration);
+      const eased = easeOutCubic(t);
+      mainWindow.setBounds({
+        x: Math.round(start.x + (target.x - start.x) * eased),
+        y: Math.round(start.y + (target.y - start.y) * eased),
+        width: Math.round(start.width + (target.width - start.width) * eased),
+        height: Math.round(start.height + (target.height - start.height) * eased),
+      }, false);
+      if (t < 1) {
+        state.timer = setTimeout(tick, 16);
+      } else {
+        windowAnimation = null;
+        resolve();
+      }
+    };
+    tick();
+  });
+}
+
+function welcomeBounds(saved = {}) {
+  const width = Math.max(720, Number(saved.width) || 1100);
+  const height = Math.max(520, Number(saved.height) || 720);
+  const display = screen.getDisplayMatching({
+    x: Number.isFinite(Number(saved.x)) ? Number(saved.x) : 0,
+    y: Number.isFinite(Number(saved.y)) ? Number(saved.y) : 0,
+    width,
+    height,
+  }).workArea;
+  const targetWidth = Math.max(720, Math.min(880, width - 120, display.width - 40));
+  const targetHeight = Math.max(520, Math.min(640, height - 80, display.height - 40));
+  return {
+    x: display.x + Math.round((display.width - targetWidth) / 2),
+    y: display.y + Math.round((display.height - targetHeight) / 2),
+    width: targetWidth,
+    height: targetHeight,
+  };
+}
+
+async function enterWelcomeMode(animate = true) {
+  if (!mainWindow || mainWindow.isDestroyed() || welcomeMode) return;
+  welcomeWindowState = {
+    bounds: mainWindow.getNormalBounds(),
+    maximized: mainWindow.isMaximized(),
+  };
+  welcomeMode = true;
+  if (mainWindow.isMaximized()) mainWindow.unmaximize();
+  await animateWindowBounds(welcomeBounds(welcomeWindowState.bounds), animate ? 340 : 0);
+}
+
+async function leaveWelcomeMode(animate = true) {
+  if (!mainWindow || mainWindow.isDestroyed() || !welcomeMode) return;
+  const saved = welcomeWindowState;
+  if (mainWindow.isMaximized()) mainWindow.unmaximize();
+  const target = saved?.bounds || { width: 1100, height: 720, x: 0, y: 0 };
+  await animateWindowBounds(target, animate ? 420 : 0);
+  welcomeMode = false;
+  welcomeWindowState = null;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (saved?.maximized) mainWindow.maximize();
+  saveWindowState();
+}
+
+ipcMain.handle('window:welcome', async (_event, enabled, animate = true) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  if (enabled) await enterWelcomeMode(animate !== false);
+  else await leaveWelcomeMode(animate !== false);
+  return welcomeMode;
+});
+
 // compact always-on-top mini player. We resize the same window instead of
 // opening a second one, so playback and Web Audio state stay untouched.
 ipcMain.on('window:mini', (_event, enabled) => {
@@ -915,7 +1029,7 @@ function sanitizedWindowBounds(saved) {
 }
 
 function saveWindowState() {
-  if (!mainWindow || mainWindow.isDestroyed() || miniMode) return;
+  if (!mainWindow || mainWindow.isDestroyed() || miniMode || welcomeMode || windowAnimation) return;
   const bounds = mainWindow.getNormalBounds();
   writePrefs({ window: { bounds, maximized: mainWindow.isMaximized() } });
 }
@@ -989,12 +1103,15 @@ function createWindow() {
   mainWindow.on('move', scheduleWindowStateSave);
   mainWindow.on('close', saveWindowState);
   mainWindow.on('closed', () => {
+    cancelWindowAnimation();
+    welcomeMode = false;
+    welcomeWindowState = null;
     mainWindow = null;
     if (discord) discord.setActivity(null);
   });
 
   mainWindow.once('ready-to-show', () => {
-    if (saved.maximized) mainWindow.maximize();
+    if (saved.maximized && !welcomeMode) mainWindow.maximize();
     scheduleWindowStateSave(); // persist the first-run size even without a resize
   });
 

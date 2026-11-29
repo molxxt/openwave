@@ -236,11 +236,19 @@ function lighten(hex, amt = 0.16) {
   const f = (v) => Math.min(255, Math.round(v + (255 - v) * amt));
   return `rgb(${f(r)}, ${f(g)}, ${f(b)})`;
 }
+function accentInk(hex) {
+  const [r, g, b] = hexToRgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 0.18 ? '#121212' : '#ffffff';
+}
 
 function applySettings() {
   const root = document.documentElement;
   root.style.setProperty('--accent', settings.accent);
   root.style.setProperty('--accent-strong', lighten(settings.accent));
+  root.style.setProperty('--on-accent', accentInk(settings.accent));
   const [r, g, b] = hexToRgb(settings.accent);
   root.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.12)`);
   const theme = settings.theme || 'dark';
@@ -815,6 +823,7 @@ const NAV_MAP = {
 
 function setView(type, name = null) {
   view = { type, name };
+  document.body.classList.toggle('welcome-mode', type === 'welcome');
   staggerNextList = true;
   for (const el of document.querySelectorAll('.view')) el.hidden = true;
   $(`view-${type}`).hidden = false;
@@ -836,7 +845,8 @@ $('content').addEventListener('scroll', syncScrollFade, { passive: true });
 
 function renderView() {
   renderRailPlaylists();
-  if (view.type === 'home') renderHomeTiles();
+  if (view.type === 'welcome') renderOnboarding();
+  else if (view.type === 'home') renderHomeTiles();
   else if (view.type === 'results') renderResultsView();
   else if (view.type === 'foryou') renderForYouView();
   else if (view.type === 'liked') renderLikedView();
@@ -889,16 +899,162 @@ function recTracks() {
   return out;
 }
 
-function renderWelcome() {
-  const card = $('welcome-card');
-  if (!card) return;
-  const fresh = !recentlyPlayed.length && !likedSongs.length
-    && !playlists.length && !localTracks.length && !localFolders.length;
-  card.hidden = !fresh;
+function hasLibraryData() {
+  return !!(recentlyPlayed.length || likedSongs.length || playlists.length
+    || localTracks.length || localFolders.length || queue.length);
 }
 
+const ONBOARD_STEP_COUNT = 3;
+let onboardStep = 0;
+let onboardingFinishing = false;
+
+function prefersReducedMotion() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+}
+
+function syncOnboardSource() {
+  for (const b of document.querySelectorAll('[data-onboard-source]')) {
+    const on = b.dataset.onboardSource === musicSource;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+}
+
+function syncOnboardTheme() {
+  for (const b of document.querySelectorAll('[data-onboard-theme]')) {
+    const on = b.dataset.onboardTheme === (settings.theme || 'dark');
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+}
+
+function renderOnboardAccents(focusColor = '') {
+  const wrap = $('onboard-accent-swatches');
+  if (!wrap) return;
+  wrap.textContent = '';
+  const current = String(settings.accent || '').toLowerCase();
+  for (const c of ACCENT_PRESETS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'onboard-swatch' + (current === c.toLowerCase() ? ' active' : '');
+    b.dataset.accent = c;
+    b.style.background = c;
+    b.title = c;
+    b.setAttribute('aria-label', `Use accent color ${c}`);
+    b.setAttribute('aria-pressed', String(current === c.toLowerCase()));
+    b.addEventListener('click', () => {
+      settings.accent = c;
+      saveSettings();
+      applySettings();
+      renderOnboardAccents(c);
+    });
+    wrap.append(b);
+  }
+  const custom = $('onboard-accent-custom');
+  if (custom && document.activeElement !== custom) {
+    custom.value = /^#[0-9a-f]{6}$/i.test(settings.accent) ? settings.accent : '#a5a6f6';
+  }
+  if (focusColor) {
+    requestAnimationFrame(() => {
+      const target = [...wrap.children].find((b) => b.dataset.accent === focusColor);
+      target?.focus({ preventScroll: true });
+    });
+  }
+}
+
+function renderOnboardingFolder() {
+  const label = $('onboard-folder-label');
+  const note = $('onboard-folder-note');
+  const action = $('onboard-folder-action');
+  if (!label || !note) return;
+  if (!localFolders.length) {
+    label.textContent = 'Choose a folder';
+    note.textContent = 'FLAC, MP3, M4A, OGG, OPUS or WAV';
+    if (action) action.textContent = 'Browse';
+    return;
+  }
+  const first = folderLabel(localFolders[0]);
+  label.textContent = localFolders.length > 1 ? `${first} +${localFolders.length - 1}` : first;
+  if (localScanning) {
+    note.textContent = 'Scanning for audio files…';
+  } else if (localTracks.length) {
+    note.textContent = `${localTracks.length} track${localTracks.length === 1 ? '' : 's'} ready · add another folder`;
+  } else {
+    note.textContent = 'No supported audio found · choose another folder';
+  }
+  if (action) action.textContent = 'Add another';
+}
+
+function setOnboardStep(step, { focus = true } = {}) {
+  onboardStep = Math.max(0, Math.min(ONBOARD_STEP_COUNT - 1, Number(step) || 0));
+  for (const b of document.querySelectorAll('[data-onboard-step]')) {
+    const active = Number(b.dataset.onboardStep) === onboardStep;
+    b.classList.toggle('active', active);
+    if (active) b.setAttribute('aria-current', 'step');
+    else b.removeAttribute('aria-current');
+  }
+  for (const p of document.querySelectorAll('[data-onboard-panel]')) {
+    p.hidden = Number(p.dataset.onboardPanel) !== onboardStep;
+  }
+  const back = $('onboard-back');
+  if (back) back.disabled = onboardStep === 0;
+  const next = $('onboard-next');
+  if (next) {
+    const last = onboardStep === ONBOARD_STEP_COUNT - 1;
+    next.textContent = last ? 'Start listening' : 'Next';
+    next.classList.toggle('is-last', last);
+  }
+  const count = $('onboard-step-count');
+  if (count) count.textContent = `Step ${onboardStep + 1} of ${ONBOARD_STEP_COUNT}`;
+  if (focus) {
+    const panel = document.querySelector(`[data-onboard-panel="${onboardStep}"]`);
+    requestAnimationFrame(() => {
+      panel?.querySelector('.onboard-panel-title')?.focus({ preventScroll: true });
+    });
+  }
+}
+
+function renderOnboarding() {
+  syncOnboardSource();
+  syncOnboardTheme();
+  renderOnboardingFolder();
+  renderOnboardAccents();
+  setOnboardStep(onboardStep, { focus: false });
+}
+
+async function finishOnboarding({ search = false } = {}) {
+  if (onboardingFinishing) return;
+  onboardingFinishing = true;
+  localStorage.setItem('openwave:onboarded', '1');
+  localStorage.removeItem('openwave:onboarding');
+  const animate = !prefersReducedMotion();
+  document.body.classList.add('onboard-finishing');
+  const expanding = window.api?.windowControls?.setWelcomeMode?.(false, animate);
+  try {
+    if (animate) await new Promise((resolve) => setTimeout(resolve, 160));
+    setView('home');
+    document.body.classList.remove('onboard-finishing');
+    if (search) focusSearch();
+    else requestAnimationFrame(() => document.querySelector('.rail-btn[data-view="home"]')?.focus({ preventScroll: true }));
+    await expanding;
+  } catch {
+    // The window transition is a nicety; never trap the user on the welcome screen.
+    document.body.classList.remove('onboard-finishing');
+    if (view.type !== 'home') setView('home');
+  } finally {
+    onboardingFinishing = false;
+  }
+}
+
+function showOnboarding() {
+  localStorage.setItem('openwave:onboarding', '1');
+  onboardStep = 0;
+  setView('welcome');
+  const animate = !prefersReducedMotion();
+  window.api?.windowControls?.setWelcomeMode?.(true, animate);
+  requestAnimationFrame(() => $('onboard-title')?.focus({ preventScroll: true }));
+}
 function renderHomeTiles() {
-  renderWelcome();
   renderResumeHero();
 
   // greeting header
@@ -1728,7 +1884,7 @@ for (const btn of document.querySelectorAll('[data-clear]')) {
       savePlaylists();
     } else if (what === 'all') {
       stopPlayback();
-      for (const k of ['openwave:state', 'openwave:playlists', 'openwave:liked', 'openwave:recent', 'openwave:volume', 'openwave:settings', 'openwave:localfolders', 'openwave:localtracks', 'openwave:resume', 'openwave:searchhistory']) {
+      for (const k of ['openwave:state', 'openwave:playlists', 'openwave:liked', 'openwave:recent', 'openwave:volume', 'openwave:settings', 'openwave:localfolders', 'openwave:localtracks', 'openwave:resume', 'openwave:searchhistory', 'openwave:onboarded', 'openwave:onboarding']) {
         localStorage.removeItem(k);
       }
       location.reload();
@@ -2139,16 +2295,23 @@ function folderLabel(folder) {
 }
 
 async function chooseLocalFolder() {
+  const fromWelcome = view.type === 'welcome';
+  const onboardBtn = $('onboard-folder');
+  if (fromWelcome && onboardBtn) onboardBtn.disabled = true;
   try {
     const folder = await window.api.pickLocalFolder();
     if (!folder) return;
     if (!localFolders.includes(folder)) localFolders.push(folder);
     saveLocal();
-    if (view.type !== 'local') setView('local');
+    if (fromWelcome) renderOnboardingFolder();
+    else if (view.type !== 'local') setView('local');
     else renderLocalView();
     await rescanLocal();
+    if (fromWelcome) renderOnboardingFolder();
   } catch (err) {
     setStatus(`Couldn't add that folder: ${err.message}`);
+  } finally {
+    if (onboardBtn) onboardBtn.disabled = false;
   }
 }
 
@@ -2162,11 +2325,13 @@ async function rescanLocal() {
   localRescan.disabled = true;
   localAdd.disabled = true;
   setStatus('Scanning local music…', true);
+  if (view.type === 'welcome') renderOnboardingFolder();
   try {
     const result = await window.api.scanLocal(localFolders);
     localTracks = Array.isArray(result.tracks) ? result.tracks : [];
     saveLocal();
     if (view.type === 'local') renderLocalView();
+    else if (view.type === 'welcome') renderOnboardingFolder();
     setStatus(`Found ${localTracks.length} track${localTracks.length === 1 ? '' : 's'}${result.truncated ? ' (first 5,000)' : ''}.`);
   } catch (err) {
     setStatus(`Local scan failed: ${err.message}`);
@@ -2174,6 +2339,7 @@ async function rescanLocal() {
     localScanning = false;
     localRescan.disabled = false;
     localAdd.disabled = false;
+    if (view.type === 'welcome') renderOnboardingFolder();
   }
 }
 
@@ -3484,6 +3650,7 @@ function setSource(src) {
   $('src-youtube').setAttribute('aria-pressed', String(src === 'youtube'));
   $('src-soundcloud').setAttribute('aria-pressed', String(src === 'soundcloud'));
   searchInput.placeholder = src === 'youtube' ? 'Search YouTube or paste a link' : 'Search SoundCloud or paste a link';
+  syncOnboardSource();
 }
 
 $('src-youtube').addEventListener('click', () => setSource('youtube'));
@@ -3574,6 +3741,7 @@ function exportData() {
     recentlyPlayed,
     queue,
     settings,
+    onboarded: localStorage.getItem('openwave:onboarded') === '1',
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -3613,6 +3781,10 @@ function importData(file) {
         queue = d.queue.filter(t => t && t.id);
         current = -1;
         saveState();
+      }
+      if (d.onboarded) {
+        localStorage.setItem('openwave:onboarded', '1');
+        localStorage.removeItem('openwave:onboarding');
       }
       renderView();
       renderHomeTiles();
@@ -3814,16 +3986,40 @@ if (window.api.onMprisCommand) {
   });
 }
 
-// ---------- first-run welcome ----------
-$('welcome-youtube')?.addEventListener('click', () => {
-  setSource('youtube');
-  focusSearch();
+// ---------- first-run onboarding ----------
+for (const b of document.querySelectorAll('[data-onboard-source]')) {
+  b.addEventListener('click', () => setSource(b.dataset.onboardSource));
+}
+for (const b of document.querySelectorAll('[data-onboard-theme]')) {
+  b.addEventListener('click', () => {
+    settings.theme = b.dataset.onboardTheme;
+    saveSettings();
+    applySettings();
+    syncOnboardTheme();
+  });
+}
+for (const b of document.querySelectorAll('[data-onboard-step]')) {
+  b.addEventListener('click', () => setOnboardStep(Number(b.dataset.onboardStep)));
+}
+$('onboard-back')?.addEventListener('click', () => {
+  if (onboardStep > 0) setOnboardStep(onboardStep - 1);
 });
-$('welcome-soundcloud')?.addEventListener('click', () => {
-  setSource('soundcloud');
-  focusSearch();
+$('onboard-next')?.addEventListener('click', () => {
+  if (onboardStep < ONBOARD_STEP_COUNT - 1) setOnboardStep(onboardStep + 1);
+  else finishOnboarding({ search: true });
 });
-$('welcome-local')?.addEventListener('click', chooseLocalFolder);
+$('onboard-folder')?.addEventListener('click', chooseLocalFolder);
+$('onboard-skip')?.addEventListener('click', () => finishOnboarding());
+$('onboard-close')?.addEventListener('click', () => window.api.windowControls.close());
+$('onboard-accent-custom')?.addEventListener('input', (e) => {
+  const c = String(e.target.value || '').toLowerCase();
+  if (!/^#[0-9a-f]{6}$/i.test(c)) return;
+  settings.accent = c;
+  saveSettings();
+  applySettings();
+  renderOnboardAccents();
+});
+$('btn-show-welcome')?.addEventListener('click', showOnboarding);
 
 // ---------- boot ----------
 applySettings();
@@ -3835,7 +4031,17 @@ loadRecent();
 loadLocal();
 updateRailBadges();
 setSource(musicSource);
-setView('home');
+const onboardingStarted = localStorage.getItem('openwave:onboarding') === '1';
+if (localStorage.getItem('openwave:onboarded') !== '1'
+    && (onboardingStarted || !hasLibraryData())) {
+  localStorage.setItem('openwave:onboarding', '1');
+  setView('welcome');
+  window.api?.windowControls?.setWelcomeMode?.(true, !prefersReducedMotion());
+  requestAnimationFrame(() => $('onboard-title')?.focus({ preventScroll: true }));
+} else {
+  localStorage.removeItem('openwave:onboarding');
+  setView('home');
+}
 refreshNpLike();
 refreshYtdlpStatus();
 bootSystemCheck();

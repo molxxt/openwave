@@ -45,6 +45,7 @@ contextBridge.exposeInMainWorld('api', {
     minimize: () => ipcRenderer.send('window:minimize'),
     close: () => ipcRenderer.send('window:close'),
     maximize: () => ipcRenderer.send('window:maximize'),
+    setWelcomeMode: (enabled, animate = true) => ipcRenderer.invoke('window:welcome', enabled, animate),
     setMini: (enabled) => ipcRenderer.send('window:mini', enabled),
     onMaximized: (cb) => ipcRenderer.on('window:maximized', (_e, value) => cb(value)),
   },
