@@ -36,7 +36,7 @@ no tracking — your playlists, likes, history and local library stay on your co
 - 🩺 **yt-dlp health + updater** — see which binary is in use and update it from Settings if a site stops working
 - ❤️ **Liked songs & recommendations** — based on what you actually play
 - ⏯️ **Resume playback** — picks up where you left off, down to the second
-- ⌨️ **Keyboard first** — `Space` play/pause · `N`/`P` next/prev · `←`/`→` seek · `↑`/`↓` volume · `E` expanded player · `U` up next · `?` all shortcuts
+- ⌨️ **Keyboard first** — `Space` play/pause · `N`/`P` next/prev · `←`/`→` seek · `↑`/`↓` volume · `S` shuffle · `E` expanded player · `U` up next · `?` all shortcuts
 - 🌙 Sleep timer ready · 🌐 YouTube/SoundCloud source toggle · 🔔 Update checker
 - 🎨 **Make it yours** — 3 themes, 3 roundness presets, custom accent color, collapsible sidebar, interface scaling
 

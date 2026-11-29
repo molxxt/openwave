@@ -52,6 +52,7 @@ const npThumb = $('np-thumb');
 const npTitle = $('np-title');
 const npChannel = $('np-channel');
 const btnLike = $('btn-like');
+const btnShuffle = $('btn-shuffle');
 const btnRepeat = $('btn-repeat');
 const btnMute = $('btn-mute');
 const btnSleep = $('btn-sleep');
@@ -212,7 +213,7 @@ function loadLocal() {
 // ---------- settings ----------
 const ACCENT_PRESETS = ['#a5a6f6', '#8fd3f6', '#8fe3b0', '#f6a5c0', '#f6c46b', '#f68c6b'];
 // ---------- search ----------
-const SETTINGS_DEFAULTS = { accent: '#a5a6f6', autoplayNext: true, theme: 'dark', roundness: 'default', scale: 1, crossfade: 0, discord: false, discordClientId: '' };
+const SETTINGS_DEFAULTS = { accent: '#a5a6f6', autoplayNext: true, theme: 'dark', roundness: 'default', scale: 1, crossfade: 0, ambient: true, discord: false, discordClientId: '' };
 let settings = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem('openwave:settings'));
@@ -249,8 +250,12 @@ function applySettings() {
   const scale = Math.min(1.5, Math.max(0.8, Number(settings.scale) || 1));
   settings.scale = scale;
   settings.crossfade = [0, 3, 6, 9].includes(Number(settings.crossfade)) ? Number(settings.crossfade) : 0;
+  settings.ambient = settings.ambient !== false;
   settings.discord = !!settings.discord;
   settings.discordClientId = typeof settings.discordClientId === 'string' ? settings.discordClientId.trim() : '';
+  document.body.classList.toggle('ambient-art', settings.ambient);
+  if (!settings.ambient) currentArtTintUrl = '';
+  if (settings.ambient && queue[current]) updateArtTint(queue[current]);
   if (window.api.setZoom) window.api.setZoom(scale);
   window.api.setBackground(theme);
 }
@@ -282,6 +287,98 @@ function artFor(track) {
   if (track.thumb) return track.thumb;
   if (track.source === 'local') return LOCAL_ART;
   return `https://i.ytimg.com/vi/${track.id}/hqdefault.jpg`;
+}
+
+// ---------- ambient artwork tint ----------
+// Pull a small palette out of the current cover and expose it as CSS variables.
+// Everything is local: the image is drawn to a tiny canvas, no uploads.
+const DEFAULT_ART_TINT = [165, 166, 246];
+const artTintCache = new Map();
+let currentArtTintUrl = '';
+let artTintToken = 0;
+
+function setArtTint(rgb) {
+  const [r, g, b] = rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))));
+  const root = document.documentElement;
+  root.style.setProperty('--art-a', `${r}, ${g}, ${b}`);
+  root.style.setProperty('--art-b', `${Math.round(r * 0.72)}, ${Math.round(g * 0.72)}, ${Math.round(b * 0.72)}`);
+}
+
+function resetArtTint() {
+  artTintToken++;
+  currentArtTintUrl = '';
+  setArtTint(DEFAULT_ART_TINT);
+}
+
+function extractArtTint(url) {
+  if (artTintCache.has(url)) return Promise.resolve(artTintCache.get(url));
+  const pending = new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const size = 32;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, size, size);
+        const pixels = ctx.getImageData(0, 0, size, size).data;
+        let r = 0, g = 0, b = 0, weight = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i + 3] < 200) continue;
+          const pr = pixels[i], pg = pixels[i + 1], pb = pixels[i + 2];
+          const max = Math.max(pr, pg, pb);
+          const min = Math.min(pr, pg, pb);
+          const lum = (max + min) / 510;
+          if (lum < 0.07 || lum > 0.94) continue;
+          const sat = (max - min) / 255;
+          const w = 0.35 + sat * 2.4;
+          r += pr * w;
+          g += pg * w;
+          b += pb * w;
+          weight += w;
+        }
+        if (!weight) { resolve(DEFAULT_ART_TINT); return; }
+        r /= weight;
+        g /= weight;
+        b /= weight;
+        const max = Math.max(r, g, b);
+        if (max < 8) { resolve(DEFAULT_ART_TINT); return; }
+        // Keep the tint readable on both dark and light surfaces without
+        // turning a nearly grey cover into an accidental colour cast.
+        const spread = max - Math.min(r, g, b);
+        if (spread < 14) { resolve(DEFAULT_ART_TINT); return; }
+        const lift = Math.max(1, 165 / max);
+        resolve([r * lift, g * lift, b * lift]);
+      } catch (err) {
+        reject(err);
+      }
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+  artTintCache.set(url, pending);
+  if (artTintCache.size > 24) {
+    const oldest = artTintCache.keys().next().value;
+    if (oldest !== url) artTintCache.delete(oldest);
+  }
+  pending.catch(() => artTintCache.delete(url));
+  return pending;
+}
+
+function updateArtTint(track) {
+  if (!settings.ambient) return;
+  const url = artFor(track);
+  if (!url || url === currentArtTintUrl) return;
+  currentArtTintUrl = url;
+  const token = ++artTintToken;
+  if (url === LOCAL_ART) { setArtTint(DEFAULT_ART_TINT); return; }
+  extractArtTint(url).then((rgb) => {
+    if (token === artTintToken && settings.ambient) setArtTint(rgb);
+  }).catch(() => {
+    if (token === artTintToken && settings.ambient) setArtTint(DEFAULT_ART_TINT);
+  });
 }
 
 function fmtTime(sec) {
@@ -380,7 +477,9 @@ function toggleLike(track) {
 function refreshHearts() {
   for (const btn of document.querySelectorAll('.t-like')) {
     const l = isLiked(btn.dataset.id);
+    const name = btn.closest('.track')?.querySelector('.t-title')?.textContent || 'song';
     btn.classList.toggle('liked', l);
+    btn.setAttribute('aria-label', l ? `Remove ${name} from liked songs` : `Like ${name}`);
     btn.innerHTML = icon(l ? 'heart' : 'heartO');
   }
 }
@@ -388,11 +487,16 @@ function refreshHearts() {
 function refreshNpLike() {
   const track = queue[current];
   const liked = track ? isLiked(track.id) : false;
+  const label = liked ? 'Remove current song from liked songs' : 'Like current song';
   btnLike.classList.toggle('liked', liked);
+  btnLike.setAttribute('aria-label', label);
+  btnLike.title = liked ? 'Unlike (L)' : 'Like (L)';
   btnLike.innerHTML = icon(liked ? 'heart' : 'heartO');
   const npxLike = $('npx-like');
   if (npxLike) {
     npxLike.classList.toggle('liked', liked);
+    npxLike.setAttribute('aria-label', label);
+    npxLike.title = liked ? 'Unlike (L)' : 'Like (L)';
     npxLike.innerHTML = icon(liked ? 'heart' : 'heartO');
   }
 }
@@ -402,6 +506,8 @@ function trackEl(track, onClick, { removable = false, removeTitle = 'Remove from
   const li = document.createElement('li');
   li.className = 'track' + (queue[current]?.id === track.id ? ' playing' : '');
   li.dataset.id = track.id;
+  li.tabIndex = 0;
+  li.setAttribute('aria-label', `Play ${track.title}${track.channel ? ` by ${track.channel}` : ''}`);
 
   const img = document.createElement('img');
   img.src = artFor(track);
@@ -429,6 +535,7 @@ function trackEl(track, onClick, { removable = false, removeTitle = 'Remove from
   like.className = 't-like';
   like.dataset.id = track.id;
   like.title = 'Like / Unlike';
+  like.setAttribute('aria-label', isLiked(track.id) ? `Remove ${track.title} from liked songs` : `Like ${track.title}`);
   like.innerHTML = icon(isLiked(track.id) ? 'heart' : 'heartO');
   like.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -466,6 +573,30 @@ function trackEl(track, onClick, { removable = false, removeTitle = 'Remove from
   li.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     openCtxMenu(e.clientX, e.clientY, track);
+  });
+  li.addEventListener('keydown', (e) => {
+    if (e.target !== li) return; // let the like/remove buttons handle their own keys
+    if (e.key === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      onClick();
+      return;
+    }
+    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+      e.preventDefault();
+      const box = li.getBoundingClientRect();
+      openCtxMenu(box.left + 24, box.top + 24, track);
+      return;
+    }
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+    const rows = [...(li.parentElement?.querySelectorAll('.track') || [])];
+    if (!rows.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const at = rows.indexOf(li);
+    const next = e.key === 'Home' ? rows[0]
+      : e.key === 'End' ? rows[rows.length - 1]
+      : rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))];
+    next?.focus();
   });
 
   // every row is a drag source: drop it on a playlist card (or the Liked rail
@@ -627,6 +758,53 @@ function focusSearch() {
   renderSearchHistory();
 }
 
+// ---------- dialog focus ----------
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function dialogFocusables(overlay) {
+  return [...overlay.querySelectorAll(FOCUSABLE)].filter((el) => !el.hidden && el.getClientRects().length);
+}
+
+function rememberDialogFocus(overlay) {
+  if (!overlay._returnFocus) overlay._returnFocus = document.activeElement;
+}
+
+function restoreDialogFocus(overlay) {
+  const target = overlay._returnFocus;
+  overlay._returnFocus = null;
+  if (target && document.contains(target)) target.focus({ preventScroll: true });
+}
+
+function focusDialog(overlay, initial = null) {
+  requestAnimationFrame(() => {
+    const target = initial || dialogFocusables(overlay)[0] || overlay;
+    target.focus({ preventScroll: true });
+  });
+}
+
+function activeDialog() {
+  return [plEditOverlay, $('kbd-overlay'), $('np-expand')]
+    .find((el) => el && !el.hidden);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const overlay = activeDialog();
+  if (!overlay) return;
+  const items = dialogFocusables(overlay);
+  if (!items.length) { e.preventDefault(); overlay.focus(); return; }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey && (active === first || !items.includes(active))) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && (active === last || !items.includes(active))) {
+    e.preventDefault();
+    first.focus();
+  }
+});
+
 // ---------- views ----------
 // which rail button lights up for each view
 let staggerNextList = false;
@@ -711,7 +889,16 @@ function recTracks() {
   return out;
 }
 
+function renderWelcome() {
+  const card = $('welcome-card');
+  if (!card) return;
+  const fresh = !recentlyPlayed.length && !likedSongs.length
+    && !playlists.length && !localTracks.length && !localFolders.length;
+  card.hidden = !fresh;
+}
+
 function renderHomeTiles() {
+  renderWelcome();
   renderResumeHero();
 
   // greeting header
@@ -1265,7 +1452,7 @@ function addToQueue(track) {
 }
 
 // shuffle the current queue (keeps the playing song first)
-$('queue-shuffle-btn').addEventListener('click', () => {
+function shuffleQueue() {
   if (queue.length < 2) { setStatus('Queue is too short to shuffle.'); return; }
   const playingTrack = queue[current];
   const rest = queue.filter((_, i) => i !== current);
@@ -1277,19 +1464,30 @@ $('queue-shuffle-btn').addEventListener('click', () => {
   current = playingTrack ? 0 : -1;
   saveState();
   if (view.type === 'queue') renderQueueView();
+  refreshUpNext();
   setStatus('Queue shuffled.');
-});
+}
+$('queue-shuffle-btn').addEventListener('click', shuffleQueue);
+btnShuffle.addEventListener('click', shuffleQueue);
 
 // settings page (rail bottom button)
 $('rail-settings').addEventListener('click', () => setView('settings'));
 
 // expand / collapse the sidebar
 function applyRail() {
-  document.body.classList.toggle('rail-expanded', localStorage.getItem('openwave:rail') === 'wide');
+  const wide = localStorage.getItem('openwave:rail') === 'wide';
+  document.body.classList.toggle('rail-expanded', wide);
+  const btn = $('rail-expand');
+  if (btn) {
+    const label = wide ? 'Collapse sidebar' : 'Expand sidebar';
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+  }
 }
 $('rail-expand').addEventListener('click', () => {
   const wide = document.body.classList.toggle('rail-expanded');
   localStorage.setItem('openwave:rail', wide ? 'wide' : 'slim');
+  applyRail();
 });
 
 // ---------- settings page logic ----------
@@ -1327,6 +1525,7 @@ function renderSettings() {
   }
   $('accent-custom').value = /^#[0-9a-f]{6}$/i.test(settings.accent) ? settings.accent : '#a5a6f6';
   $('set-autoplay').checked = settings.autoplayNext;
+  $('set-ambient').checked = settings.ambient;
 
   // Discord Rich Presence
   const discordToggle = $('set-discord');
@@ -1365,6 +1564,13 @@ $('set-autoplay').addEventListener('change', (e) => {
   settings.autoplayNext = e.target.checked;
   saveSettings();
   setStatus(settings.autoplayNext ? 'Autoplay enabled.' : 'Playback will stop after the last song.');
+});
+
+$('set-ambient').addEventListener('change', (e) => {
+  settings.ambient = e.target.checked;
+  saveSettings();
+  applySettings();
+  setStatus(settings.ambient ? 'Ambient artwork tint on.' : 'Ambient artwork tint off.');
 });
 
 function saveDiscordId() {
@@ -1578,7 +1784,8 @@ plNewForm.addEventListener('submit', (e) => {
 });
 // ---------- context menu ----------
 function ctxItem(label, onClick, iconName = '', iconSvg = '') {
-  const el = document.createElement('div');
+  const el = document.createElement('button');
+  el.type = 'button';
   el.className = 'ctx-item';
   const i = document.createElement('span');
   i.className = 'ci-icon';
@@ -1586,7 +1793,7 @@ function ctxItem(label, onClick, iconName = '', iconSvg = '') {
   const span = document.createElement('span');
   span.textContent = label;
   el.append(i, span);
-  el.addEventListener('click', onClick);
+  if (onClick) el.addEventListener('click', onClick);
   return el;
 }
 
@@ -1599,7 +1806,7 @@ function ctxSep() {
 function ctxDim(label) {
   const el = ctxItem(label, null);
   el.classList.add('dim');
-  el.style.pointerEvents = 'none';
+  el.disabled = true;
   return el;
 }
 
@@ -1668,7 +1875,25 @@ function openCtxMenu(x, y, track) {
   if (y + r.height > innerHeight - 8) y = innerHeight - r.height - 8;
   ctxmenu.style.left = `${x}px`;
   ctxmenu.style.top = `${y}px`;
+  ctxmenu.querySelector('.ctx-item:not(:disabled)')?.focus({ preventScroll: true });
 }
+
+ctxmenu.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  const items = [...ctxmenu.querySelectorAll('.ctx-item:not(:disabled)')];
+  if (!items.length) return;
+  const at = items.indexOf(document.activeElement);
+  let next = null;
+  if (e.key === 'ArrowDown') next = items[(at + 1) % items.length];
+  else if (e.key === 'ArrowUp') next = items[(at - 1 + items.length) % items.length];
+  else if (e.key === 'Home') next = items[0];
+  else if (e.key === 'End') next = items[items.length - 1];
+  else if (e.key === 'Escape') { closeCtxMenu(); return; }
+  if (!next) return;
+  e.preventDefault();
+  e.stopPropagation();
+  next.focus();
+});
 
 function openPlaylistCtxMenu(x, y, pl) {
   closeCtxMenu();
@@ -1699,6 +1924,7 @@ function openPlaylistCtxMenu(x, y, pl) {
   if (y + r.height > innerHeight - 8) y = innerHeight - r.height - 8;
   ctxmenu.style.left = `${x}px`;
   ctxmenu.style.top = `${y}px`;
+  ctxmenu.querySelector('.ctx-item:not(:disabled)')?.focus({ preventScroll: true });
 }
 
 function showCtxNewPlaylist(track) {
@@ -1743,7 +1969,7 @@ document.addEventListener('keydown', (e) => {
     closeCtxMenu();
     if (!plEditOverlay.hidden) closePlaylistEditor();
     if (typeof npExpand !== 'undefined' && !npExpand.hidden) closeNpExpand();
-    $('kbd-overlay').hidden = true;
+    closeKbdOverlay();
   }
 });
 window.addEventListener('blur', closeCtxMenu);
@@ -1759,8 +1985,9 @@ function openPlaylistEditor(name) {
   pendingCover = pl.cover || null;
   plEditName.value = pl.name;
   updateCoverPreview();
+  rememberDialogFocus(plEditOverlay);
   plEditOverlay.hidden = false;
-  plEditName.focus();
+  focusDialog(plEditOverlay, plEditName);
 }
 
 function closePlaylistEditor() {
@@ -1768,6 +1995,7 @@ function closePlaylistEditor() {
   editingPlaylist = null;
   pendingCover = null;
   plEditFile.value = '';
+  restoreDialogFocus(plEditOverlay);
 }
 
 function updateCoverPreview() {
@@ -2081,6 +2309,7 @@ function updateNowPlaying(track) {
   miniThumb.src = artFor(track);
   miniTitle.textContent = track.title;
   miniChannel.textContent = track.channel;
+  updateArtTint(track);
   document.title = `${track.title} · ${track.channel} — OpenWave`;
   btnPlay.innerHTML = icon(audio.paused ? 'play' : 'pause');
   refreshNpLike();
@@ -2264,6 +2493,7 @@ function stopPlayback() {
   miniThumb.removeAttribute('src');
   miniTitle.textContent = 'Now playing';
   miniChannel.textContent = '';
+  resetArtTint();
   document.title = 'OpenWave';
   seek.value = 0;
   seek.style.removeProperty('--buffered');
@@ -2347,6 +2577,7 @@ let repeatMode = localStorage.getItem('openwave:repeat') || 'off';
 function applyRepeat() {
   btnRepeat.classList.toggle('active', repeatMode !== 'off');
   btnRepeat.title = `Repeat: ${repeatMode} (R)`;
+  btnRepeat.setAttribute('aria-label', `Repeat: ${repeatMode}`);
   btnRepeat.innerHTML = icon('repeat') + (repeatMode === 'one' ? '<span class="r-one">1</span>' : '');
   localStorage.setItem('openwave:repeat', repeatMode);
   syncMpris(true);
@@ -2364,6 +2595,7 @@ function updateMuteIcon() {
   btnMute.classList.toggle('muted', muted);
   btnMute.innerHTML = icon(muted ? 'mute' : 'volume');
   btnMute.title = muted ? 'Unmute (M)' : 'Mute (M)';
+  btnMute.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
 }
 
 btnMute.addEventListener('click', () => {
@@ -2616,27 +2848,55 @@ updateRangeFill(volume);
 
 // keyboard shortcuts
 document.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable) return;
+  const onControl = e.target instanceof Element
+    && e.target.closest('button, [role="button"], .track[tabindex]');
+  // Space/Enter already activate the focused control; don't also toggle playback.
+  if (onControl && (e.code === 'Space' || e.key === 'Enter')) return;
   if (e.key === 'Escape' && isMini) { setMini(false); return; }
   if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
   else if (e.key === 'n') next();
   else if (e.key === 'p') prev();
   else if (e.key === 'l') toggleLike(queue[current]);
   else if (e.key === 'r') btnRepeat.click();
+  else if (e.key === 's') shuffleQueue();
   else if (e.key === 'm') btnMute.click();
   else if (e.key === 'u') toggleUpNext();
   else if (e.key === 'z') toggleSleepPop();
   else if (e.key === 'e') openNpExpand();
-  else if (e.key === '?') { const k = $('kbd-overlay'); k.hidden = !k.hidden; }
+  else if (e.key === '?') toggleKbdOverlay();
   else if (e.key === 'ArrowRight' && isFinite(audio.duration)) { e.preventDefault(); audio.currentTime = Math.min(audio.duration, audio.currentTime + 5); }
   else if (e.key === 'ArrowLeft' && isFinite(audio.duration)) { e.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime - 5); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); nudgeVolume(5); }
   else if (e.key === 'ArrowDown') { e.preventDefault(); nudgeVolume(-5); }
 });
 
+// ---------- keyboard shortcut overlay ----------
+function openKbdOverlay() {
+  const overlay = $('kbd-overlay');
+  if (!overlay.hidden) return;
+  if (!$('pl-edit-overlay').hidden || !$('np-expand').hidden) return;
+  rememberDialogFocus(overlay);
+  overlay.hidden = false;
+  focusDialog(overlay, overlay.querySelector('.kbd-card'));
+}
+
+function closeKbdOverlay() {
+  const overlay = $('kbd-overlay');
+  if (overlay.hidden) return;
+  overlay.hidden = true;
+  restoreDialogFocus(overlay);
+}
+
+function toggleKbdOverlay() {
+  if ($('kbd-overlay').hidden) openKbdOverlay();
+  else closeKbdOverlay();
+}
+
 $('kbd-overlay').addEventListener('click', (e) => {
-  if (e.target === $('kbd-overlay')) $('kbd-overlay').hidden = true;
+  if (e.target === $('kbd-overlay')) closeKbdOverlay();
 });
+$('kbd-close').addEventListener('click', closeKbdOverlay);
 
 // ---------- expanded now playing + audio visualizer ----------
 const npExpand = $('np-expand');
@@ -2646,7 +2906,9 @@ function openNpExpand() {
   const track = queue[current];
   if (!track) { setStatus('Play something first.'); return; }
   fillNpExpand();
+  rememberDialogFocus(npExpand);
   npExpand.hidden = false;
+  focusDialog(npExpand, $('npx-close'));
   startViz();
 }
 
@@ -3044,6 +3306,7 @@ $('up-open-queue').addEventListener('click', () => { closeUpNext(); setView('que
 function closeNpExpand() {
   npExpand.hidden = true;
   stopViz();
+  restoreDialogFocus(npExpand);
 }
 
 $('np-thumb').addEventListener('click', openNpExpand);
@@ -3218,6 +3481,8 @@ function setSource(src) {
   localStorage.setItem('openwave:source', src);
   $('src-youtube').classList.toggle('active', src === 'youtube');
   $('src-soundcloud').classList.toggle('active', src === 'soundcloud');
+  $('src-youtube').setAttribute('aria-pressed', String(src === 'youtube'));
+  $('src-soundcloud').setAttribute('aria-pressed', String(src === 'soundcloud'));
   searchInput.placeholder = src === 'youtube' ? 'Search YouTube or paste a link' : 'Search SoundCloud or paste a link';
 }
 
@@ -3549,6 +3814,17 @@ if (window.api.onMprisCommand) {
   });
 }
 
+// ---------- first-run welcome ----------
+$('welcome-youtube')?.addEventListener('click', () => {
+  setSource('youtube');
+  focusSearch();
+});
+$('welcome-soundcloud')?.addEventListener('click', () => {
+  setSource('soundcloud');
+  focusSearch();
+});
+$('welcome-local')?.addEventListener('click', chooseLocalFolder);
+
 // ---------- boot ----------
 applySettings();
 applyRail();
@@ -3575,6 +3851,7 @@ try {
     npChannel.textContent = track.channel;
     npThumb.src = artFor(track);
     npThumb.hidden = false;
+    updateArtTint(track);
     timeCurrent.textContent = fmtTime(r.position || 0);
     if (r.duration) {
       timeTotal.textContent = fmtTime(r.duration);
