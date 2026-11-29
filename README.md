@@ -16,19 +16,6 @@ No accounts · No ads · No subscriptions · No telemetry
 
 ---
 
-## ✨ Screenshots
-
-![Expanded player](docs/screenshots/player.png)
-
-*The expanded player — big artwork, a live spectrum visualizer, and your queue right beside it.*
-
-| Home | Settings |
-|:---:|:---:|
-| ![Home](docs/screenshots/home.png) | ![Settings](docs/screenshots/settings.png) |
-
-Frosted glass interface, themes (dark / OLED / light),
-custom accent colors, and a floating player bar — all of it yours to tweak.
-
 ## 🎧 What it does
 
 OpenWave is a desktop music player built with **Electron** and powered by
