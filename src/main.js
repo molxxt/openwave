@@ -16,10 +16,10 @@ const { URL } = require('url');
 const { createMpris } = require('./mpris');
 const { createDiscordPresence } = require('./discord');
 
-// Optional build-time Discord application ID. Leave empty to let the user
-// paste one in Settings → Integrations; set OPENWAVE_DISCORD_CLIENT_ID (or
-// hard-code the public ID here) for a release build.
-const DISCORD_CLIENT_ID = (process.env.OPENWAVE_DISCORD_CLIENT_ID || '').trim();
+// Public Discord application ID for OpenWave. OPENWAVE_DISCORD_CLIENT_ID can
+// override it for local testing; a malformed override falls back to the
+// Settings → Integrations field instead of hiding it.
+const DISCORD_CLIENT_ID = (process.env.OPENWAVE_DISCORD_CLIENT_ID || '1576390873460121681').trim();
 const HAS_BUILTIN_DISCORD_ID = /^\d{17,20}$/.test(DISCORD_CLIENT_ID);
 // Escape hatch for unusual Discord installs (Flatpak/Snap, custom socket).
 const DISCORD_SOCKET_PATH = process.env.OPENWAVE_DISCORD_SOCKET || '';

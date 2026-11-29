@@ -103,26 +103,31 @@ history is sent anywhere.
 Enable it in **Settings → Integrations**. Rich Presence uses the Discord
 desktop app over its local IPC socket; Discord in a browser is not enough.
 
-### One-time Discord setup
+### Artwork setup
 
-Discord needs an application to own the presence card:
+Release builds already include OpenWave's public Discord application ID, so
+there is nothing to create or paste. The presence card needs one uploaded art
+asset named **`openwave`**:
 
 1. Open the [Discord Developer Portal](https://discord.com/developers/applications)
-   and create an application named **OpenWave**.
-2. Copy its **Application ID** (a long number, not a bot token).
-3. Under **Rich Presence → Art Assets**, upload `build/icon.png` with the asset
-   key **`openwave`**. This is the large artwork shown on the card.
-4. Paste the Application ID into **Settings → Integrations**, or launch the app
-   with `OPENWAVE_DISCORD_CLIENT_ID=<your-id> npm start`.
+   and select the **OpenWave** application.
+2. In the left sidebar, open **Rich Presence**, then find **Art Assets**.
+3. Upload `build/icon.png`. Before uploading you can copy it to a file named
+   `openwave.png`; Discord uses the filename as the asset key.
+4. If the portal lets you edit the asset name, set it to **`openwave`** —
+   lowercase, no `.png`. Save the changes.
 
-For a packaged release, set the public ID in `src/main.js`:
+Discord caches assets for a few minutes. If the key is missing or misspelled,
+Discord rejects the activity and OpenWave shows the error under
+**Settings → Integrations**.
 
-```js
-const DISCORD_CLIENT_ID = process.env.OPENWAVE_DISCORD_CLIENT_ID || '123456789012345678';
-```
+### Custom Discord applications
 
-The ID is public and safe to ship. Never put a bot token in OpenWave. If your
-Discord install uses a non-standard socket, set `OPENWAVE_DISCORD_SOCKET`.
+To use your own application instead, set `OPENWAVE_DISCORD_CLIENT_ID` to its
+public Application ID. A malformed override falls back to the Application ID
+field in Settings. The ID is public and safe to ship; never put a bot token in
+OpenWave. If your Discord install uses a non-standard socket, set
+`OPENWAVE_DISCORD_SOCKET`.
 
 ## ⚠️ Legal note
 
