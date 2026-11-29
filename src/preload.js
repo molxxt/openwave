@@ -32,6 +32,14 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('mpris:command', handler);
     return () => ipcRenderer.removeListener('mpris:command', handler);
   },
+  configureDiscord: (options) => ipcRenderer.invoke('discord:configure', options),
+  getDiscordInfo: () => ipcRenderer.invoke('discord:info'),
+  updateDiscord: (state) => ipcRenderer.send('discord:update', state),
+  onDiscordStatus: (cb) => {
+    const handler = (_e, status) => cb(status);
+    ipcRenderer.on('discord:status', handler);
+    return () => ipcRenderer.removeListener('discord:status', handler);
+  },
   platform: process.platform,
   windowControls: {
     minimize: () => ipcRenderer.send('window:minimize'),

@@ -14,6 +14,15 @@ const os = require('os');
 const crypto = require('crypto');
 const { URL } = require('url');
 const { createMpris } = require('./mpris');
+const { createDiscordPresence } = require('./discord');
+
+// Optional build-time Discord application ID. Leave empty to let the user
+// paste one in Settings → Integrations; set OPENWAVE_DISCORD_CLIENT_ID (or
+// hard-code the public ID here) for a release build.
+const DISCORD_CLIENT_ID = (process.env.OPENWAVE_DISCORD_CLIENT_ID || '').trim();
+const HAS_BUILTIN_DISCORD_ID = /^\d{17,20}$/.test(DISCORD_CLIENT_ID);
+// Escape hatch for unusual Discord installs (Flatpak/Snap, custom socket).
+const DISCORD_SOCKET_PATH = process.env.OPENWAVE_DISCORD_SOCKET || '';
 
 let mainWindow = null;
 let proxyServer = null;
@@ -22,6 +31,7 @@ let miniMode = false;
 let miniWindowState = null;
 let windowSaveTimer = null;
 let mpris = null;
+let discord = null;
 
 // OpenWave publishes its own MPRIS player below. Stop Chromium from also
 // registering one, otherwise Linux desktops show two OpenWave entries. Keep
@@ -672,6 +682,27 @@ ipcMain.on('mpris:update', (_event, state) => {
   if (mpris) mpris.update(state);
 });
 
+// Discord Rich Presence: the renderer owns the playback truth, the main
+// process owns the local Discord IPC connection. The client ID is public.
+ipcMain.handle('discord:configure', (_event, options) => {
+  if (!discord) return { state: 'disabled', detail: '' };
+  const opts = options && typeof options === 'object' ? options : {};
+  const typedId = typeof opts.clientId === 'string' ? opts.clientId.trim() : '';
+  return discord.configure({
+    enabled: !!opts.enabled,
+    clientId: HAS_BUILTIN_DISCORD_ID ? DISCORD_CLIENT_ID : typedId,
+  });
+});
+
+ipcMain.handle('discord:info', () => ({
+  builtIn: HAS_BUILTIN_DISCORD_ID,
+  status: discord ? discord.status() : { state: 'disabled', detail: '' },
+}));
+
+ipcMain.on('discord:update', (_event, state) => {
+  if (discord) discord.setActivity(state);
+});
+
 ipcMain.handle('app:openExternal', (_event, url) => {
   if (typeof url === 'string' && url.startsWith('https://')) shell.openExternal(url);
 });
@@ -909,6 +940,17 @@ function initMpris() {
   });
 }
 
+function initDiscord() {
+  discord = createDiscordPresence({
+    socketPaths: DISCORD_SOCKET_PATH ? [DISCORD_SOCKET_PATH] : null,
+    onStatus: (status) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('discord:status', status);
+      }
+    },
+  });
+}
+
 function createWindow() {
   const saved = readPrefs().window || {};
   const bounds = sanitizedWindowBounds(saved.bounds);
@@ -946,6 +988,10 @@ function createWindow() {
   mainWindow.on('resize', scheduleWindowStateSave);
   mainWindow.on('move', scheduleWindowStateSave);
   mainWindow.on('close', saveWindowState);
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+    if (discord) discord.setActivity(null);
+  });
 
   mainWindow.once('ready-to-show', () => {
     if (saved.maximized) mainWindow.maximize();
@@ -976,6 +1022,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   createWindow();
   initMpris();
+  initDiscord();
 
   app.on('activate', () => {
     // macOS convention: re-create the window when the dock icon is clicked
@@ -993,5 +1040,6 @@ app.on('before-quit', saveWindowState);
 app.on('will-quit', () => {
   clearTimeout(windowSaveTimer);
   saveWindowState();
+  if (discord) { discord.destroy(); discord = null; }
   if (proxyServer) proxyServer.close();
 });

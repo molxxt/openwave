@@ -43,6 +43,7 @@ no tracking — your playlists, likes, history and local library stay on your co
 - 🎚️ **Crossfade or gapless** — blend tracks over 3, 6 or 9 seconds, or hand off with no gap at all
 - 📌 **Mini player** — shrink to a compact always-on-top window and keep controls within reach
 - 🎛️ **System media controls** — MPRIS on Linux (GNOME, KDE and friends), with track info, play/pause, seek, next/prev and volume
+- 💬 **Discord Rich Presence** — optionally show the track you're playing on your Discord profile, with a link back to OpenWave (off by default)
 - 🕘 **Recently played sidebar** — playlists you actually played rise to the top; history is one click away
 - 🪟 **Remembers your window** — size and maximized state come back on the next launch (position too on X11; Wayland compositors choose placement)
 - 🩺 **yt-dlp health + updater** — see which binary is in use and update it from Settings if a site stops working
@@ -91,6 +92,37 @@ latest yt-dlp binaries into `build/` via CI, or fetch them manually:
 curl -fL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o build/yt-dlp-linux
 chmod +x build/yt-dlp-linux
 ```
+
+## 💬 Discord Rich Presence
+
+OpenWave can show the current song on your Discord profile. It is **off by
+default** and only shares the track title, artist, play/pause state and
+playback position. Nothing about your account, playlists, library or listening
+history is sent anywhere.
+
+Enable it in **Settings → Integrations**. Rich Presence uses the Discord
+desktop app over its local IPC socket; Discord in a browser is not enough.
+
+### One-time Discord setup
+
+Discord needs an application to own the presence card:
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications)
+   and create an application named **OpenWave**.
+2. Copy its **Application ID** (a long number, not a bot token).
+3. Under **Rich Presence → Art Assets**, upload `build/icon.png` with the asset
+   key **`openwave`**. This is the large artwork shown on the card.
+4. Paste the Application ID into **Settings → Integrations**, or launch the app
+   with `OPENWAVE_DISCORD_CLIENT_ID=<your-id> npm start`.
+
+For a packaged release, set the public ID in `src/main.js`:
+
+```js
+const DISCORD_CLIENT_ID = process.env.OPENWAVE_DISCORD_CLIENT_ID || '123456789012345678';
+```
+
+The ID is public and safe to ship. Never put a bot token in OpenWave. If your
+Discord install uses a non-standard socket, set `OPENWAVE_DISCORD_SOCKET`.
 
 ## ⚠️ Legal note
 

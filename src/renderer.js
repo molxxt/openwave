@@ -212,7 +212,7 @@ function loadLocal() {
 // ---------- settings ----------
 const ACCENT_PRESETS = ['#a5a6f6', '#8fd3f6', '#8fe3b0', '#f6a5c0', '#f6c46b', '#f68c6b'];
 // ---------- search ----------
-const SETTINGS_DEFAULTS = { accent: '#a5a6f6', autoplayNext: true, theme: 'dark', roundness: 'default', scale: 1, crossfade: 0 };
+const SETTINGS_DEFAULTS = { accent: '#a5a6f6', autoplayNext: true, theme: 'dark', roundness: 'default', scale: 1, crossfade: 0, discord: false, discordClientId: '' };
 let settings = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem('openwave:settings'));
@@ -249,6 +249,8 @@ function applySettings() {
   const scale = Math.min(1.5, Math.max(0.8, Number(settings.scale) || 1));
   settings.scale = scale;
   settings.crossfade = [0, 3, 6, 9].includes(Number(settings.crossfade)) ? Number(settings.crossfade) : 0;
+  settings.discord = !!settings.discord;
+  settings.discordClientId = typeof settings.discordClientId === 'string' ? settings.discordClientId.trim() : '';
   if (window.api.setZoom) window.api.setZoom(scale);
   window.api.setBackground(theme);
 }
@@ -1326,6 +1328,14 @@ function renderSettings() {
   $('accent-custom').value = /^#[0-9a-f]{6}$/i.test(settings.accent) ? settings.accent : '#a5a6f6';
   $('set-autoplay').checked = settings.autoplayNext;
 
+  // Discord Rich Presence
+  const discordToggle = $('set-discord');
+  if (discordToggle) discordToggle.checked = !!settings.discord;
+  const discordId = $('discord-client-id');
+  if (discordId && document.activeElement !== discordId) discordId.value = settings.discordClientId || '';
+  const discordWrap = $('discord-client-wrap');
+  if (discordWrap) discordWrap.hidden = discordBuiltIn;
+
   // YouTube cookies preference
   const cookieSelect = $('cookie-select');
   const saved = localStorage.getItem('openwave:ytcookies');
@@ -1355,6 +1365,41 @@ $('set-autoplay').addEventListener('change', (e) => {
   settings.autoplayNext = e.target.checked;
   saveSettings();
   setStatus(settings.autoplayNext ? 'Autoplay enabled.' : 'Playback will stop after the last song.');
+});
+
+function saveDiscordId() {
+  const input = $('discord-client-id');
+  const id = (input?.value || '').trim();
+  if (!/^\d{17,20}$/.test(id)) {
+    updateDiscordStatus({ state: 'error', detail: 'That doesn’t look like a Discord Application ID.' });
+    setStatus('That doesn’t look like a Discord Application ID.');
+    input?.focus();
+    return;
+  }
+  settings.discordClientId = id;
+  saveSettings();
+  applyDiscordSettings();
+  setStatus('Discord Application ID saved.');
+}
+
+$('set-discord').addEventListener('change', (e) => {
+  settings.discord = e.target.checked;
+  saveSettings();
+  applyDiscordSettings();
+  if (settings.discord && !discordBuiltIn && !/^\d{17,20}$/.test(settings.discordClientId || '')) {
+    setStatus('Add a Discord Application ID to turn this on.');
+    $('discord-client-id')?.focus();
+  } else {
+    setStatus(settings.discord ? 'Discord Rich Presence on.' : 'Discord Rich Presence off.');
+  }
+});
+
+$('btn-discord-save')?.addEventListener('click', saveDiscordId);
+$('discord-client-id')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); saveDiscordId(); }
+});
+$('discord-dev-link')?.addEventListener('click', () => {
+  window.api.openExternal('https://discord.com/developers/applications');
 });
 
 $('cookie-select').addEventListener('change', async (e) => {
@@ -2090,6 +2135,7 @@ function swapToPrepared() {
   pushRecent(p.track);
   updateNowPlaying(p.track);
   prepareNextDeck(++playSeq);
+  syncDiscord(true);
   return true;
 }
 
@@ -2141,6 +2187,7 @@ function finishCrossfade() {
   pushRecent(queue[current]);
   updateNowPlaying(queue[current]);
   prepareNextDeck(++playSeq);
+  syncDiscord(true);
 }
 
 function cancelCrossfade() {
@@ -2226,6 +2273,7 @@ function stopPlayback() {
   refreshNpLike();
   updateRangeFill(seek);
   syncMpris(true);
+  syncDiscord(true);
 }
 
 function togglePlay() {
@@ -2261,6 +2309,7 @@ onAudio('play', () => {
   audioCtx?.resume?.();
   if (settings.crossfade > 0 && !crossfade) prepareNextDeck();
   syncMpris();
+  syncDiscord(true);
 });
 onAudio('pause', () => {
   if (crossfade) cancelCrossfade();
@@ -2270,12 +2319,14 @@ onAudio('pause', () => {
   if (npxPlay) npxPlay.innerHTML = icon('play');
   updateMiniPlayIcon();
   syncMpris();
+  syncDiscord(true);
 });
 onAudio('ended', () => {
   if (crossfade) { finishCrossfade(); return; }
   if (repeatMode === 'one') {
     audio.currentTime = 0;
     audio.play().catch(() => {});
+    syncDiscord(true);
     return;
   }
   const nextIndex = endNextIndex();
@@ -2408,6 +2459,7 @@ miniSeek.addEventListener('change', () => {
   if (isFinite(audio.duration)) audio.currentTime = (miniSeek.value / 1000) * audio.duration;
   isSeeking = false;
   updateRangeFill(miniSeek);
+  syncDiscord(true);
 });
 
 // ---------- player bar interactions ----------
@@ -2508,6 +2560,7 @@ seek.addEventListener('change', () => {
   }
   isSeeking = false;
   updateRangeFill(seek);
+  syncDiscord(true);
 });
 
 // hover the seek bar for a time preview at the cursor
@@ -3005,6 +3058,7 @@ $('npx-seek').addEventListener('change', () => {
   if (isFinite(audio.duration)) audio.currentTime = ($('npx-seek').value / 1000) * audio.duration;
   npxSeeking = false;
   updateRangeFill($('npx-seek'));
+  syncDiscord(true);
 });
 
 // visualizer: a Web Audio analyser taps the localhost proxy stream
@@ -3365,6 +3419,76 @@ $('import-file').addEventListener('change', (e) => {
   e.target.value = '';
 });
 
+// ---------- Discord Rich Presence ----------
+let discordBuiltIn = true; // stay hidden until main reports whether a build ID exists
+let discordTimer = null;
+
+function updateDiscordStatus(status) {
+  const el = $('discord-status');
+  if (!el) return;
+  const state = status && status.state ? status.state : 'disabled';
+  const detail = status && status.detail ? status.detail : '';
+  const labels = {
+    disabled: 'Off',
+    unconfigured: detail || 'Add a Discord Application ID to turn this on.',
+    connecting: 'Connecting to Discord…',
+    connected: 'Connected — your Discord profile updates automatically.',
+    disconnected: detail || 'Open the Discord desktop app to show your activity.',
+    error: detail || 'Discord rejected the presence. Check the Application ID.',
+  };
+  el.textContent = labels[state] || detail || 'Off';
+  el.dataset.kind = state;
+}
+
+function applyDiscordSettings() {
+  if (!window.api.configureDiscord) return;
+  window.api.configureDiscord({
+    enabled: !!settings.discord,
+    clientId: settings.discordClientId || '',
+  }).then((status) => {
+    if (status) updateDiscordStatus(status);
+    syncDiscord(true);
+  }).catch(() => {});
+}
+
+async function initDiscord() {
+  let info = null;
+  try { info = await window.api.getDiscordInfo(); } catch { /* older bridge */ }
+  if (info) {
+    discordBuiltIn = !!info.builtIn;
+    updateDiscordStatus(info.status);
+  } else {
+    discordBuiltIn = false;
+  }
+  const wrap = $('discord-client-wrap');
+  if (wrap) wrap.hidden = discordBuiltIn;
+  applyDiscordSettings();
+}
+
+function discordSnapshot() {
+  const track = queue[current];
+  if (!track || !audio.src) return null;
+  return {
+    title: track.title,
+    artist: track.channel,
+    playing: !audio.paused,
+    position: Number.isFinite(audio.currentTime) ? audio.currentTime : 0,
+    duration: Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (Number(track.duration) || 0),
+  };
+}
+
+function syncDiscord(immediate = false) {
+  if (!window.api.updateDiscord) return;
+  const snapshot = discordSnapshot();
+  if (discordTimer) clearTimeout(discordTimer);
+  discordTimer = setTimeout(() => {
+    discordTimer = null;
+    window.api.updateDiscord(snapshot);
+  }, immediate ? 120 : 600);
+}
+
+if (window.api.onDiscordStatus) window.api.onDiscordStatus(updateDiscordStatus);
+
 // ---------- MPRIS (Linux media keys / lock screen / GNOME shell) ----------
 function mprisSnapshot() {
   const track = queue[current] || null;
@@ -3431,6 +3555,7 @@ refreshNpLike();
 refreshYtdlpStatus();
 bootSystemCheck();
 syncMpris(true);
+initDiscord();
 
 // resume last session: show the paused track and where it stopped
 try {

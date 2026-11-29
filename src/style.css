@@ -876,6 +876,37 @@ body.rail-expanded #rail-expand .ic { transform: scaleX(-1); }
 .set-btn.danger { color: var(--danger); border-color: rgba(255, 107, 107, 0.35); }
 .set-btn.armed { background: var(--danger); border-color: var(--danger); color: #fff; }
 
+/* Discord Rich Presence */
+#discord-status { margin: -4px 2px 14px; min-height: 18px; }
+#discord-status[data-kind="connected"] { color: var(--text); }
+#discord-status[data-kind="error"] { color: var(--danger); }
+#discord-client-id {
+  flex: 1;
+  min-width: 0;
+  max-width: 280px;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+#discord-client-id:focus { border-color: var(--accent); }
+.link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.link-btn:hover { color: var(--accent-strong); }
+
 kbd {
   font-family: inherit;
   font-size: 12px;

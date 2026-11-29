@@ -206,6 +206,7 @@
         <aside class="settings-nav">
           <button class="set-nav active" data-pane="appearance">Appearance</button>
           <button class="set-nav" data-pane="playback">Playback</button>
+          <button class="set-nav" data-pane="integrations">Integrations</button>
           <button class="set-nav" data-pane="storage">Storage</button>
           <button class="set-nav" data-pane="shortcuts">Shortcuts</button>
           <button class="set-nav" data-pane="about">About</button>
@@ -305,6 +306,25 @@
             <button class="set-btn" id="btn-ytdlp-update">Update</button>
           </div>
           <div id="ytdlp-progress" class="set-desc" hidden></div>
+        </div>
+
+        <div class="set-pane" id="pane-integrations" hidden>
+          <h3>Discord Rich Presence</h3>
+          <p class="set-desc">Show the track you're playing on your Discord profile. Only the title, artist and playback state leave OpenWave — never your account, playlists or history.</p>
+          <label class="set-row">
+            <span>Show what I'm listening to</span>
+            <input type="checkbox" id="set-discord" />
+          </label>
+          <div id="discord-status" class="set-desc" data-kind="disabled">Off</div>
+          <div id="discord-client-wrap" hidden>
+            <h3 class="h3-gap">Discord application ID</h3>
+            <p class="set-desc">OpenWave needs a Discord application to publish presence. <button type="button" class="link-btn" id="discord-dev-link">Create one in the Discord Developer Portal</button>, upload the OpenWave icon as the <code>openwave</code> art asset, then paste its Application ID below.</p>
+            <div class="set-row">
+              <input type="text" id="discord-client-id" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Discord application ID" placeholder="123456789012345678" />
+              <button class="set-btn" id="btn-discord-save">Save</button>
+            </div>
+            <p class="set-desc">The ID is public. Never paste a bot token here. Rich Presence needs the Discord desktop app, not Discord in a browser.</p>
+          </div>
         </div>
 
         <div class="set-pane" id="pane-storage" hidden>
