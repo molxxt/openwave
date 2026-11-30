@@ -1,6 +1,6 @@
 {
   "name": "openwave",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Free, open-source music player for YouTube, SoundCloud and local files",
   "main": "src/main.js",
   "license": "MIT",
