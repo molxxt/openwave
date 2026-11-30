@@ -3,7 +3,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
-  searchTracks: (query, source) => ipcRenderer.invoke('search:tracks', query, source),
+  searchTracks: (query, source, limit) => ipcRenderer.invoke('search:tracks', query, source, limit),
+  artistTracks: (artist) => ipcRenderer.invoke('artist:tracks', artist),
   resolveUrl: (url) => ipcRenderer.invoke('url:resolve', url),
   trendingYouTube: () => ipcRenderer.invoke('trending:youtube'),
   findLyrics: (track) => ipcRenderer.invoke('lyrics:find', track),

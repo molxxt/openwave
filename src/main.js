@@ -218,7 +218,7 @@ function pickThumb(entry) {
   return entry.thumbnail || null;
 }
 
-function parseTracks(out, source = 'youtube') {
+function parseTracks(out, source = 'youtube', fallback = {}) {
   const tracks = [];
   for (const line of out.split('\n')) {
     if (!line.trim()) continue;
@@ -229,7 +229,8 @@ function parseTracks(out, source = 'youtube') {
       id: entry.id,
       source,
       title: entry.title || 'Unknown title',
-      channel: entry.uploader || entry.channel || 'Unknown channel',
+      channel: entry.uploader || entry.channel || fallback.channel || 'Unknown channel',
+      channelUrl: entry.channel_url || entry.uploader_url || fallback.channelUrl || null,
       duration: entry.duration ?? null,
       thumb: source === 'youtube'
         ? `https://i.ytimg.com/vi/${entry.id}/mqdefault.jpg`
@@ -243,8 +244,9 @@ function parseTracks(out, source = 'youtube') {
 }
 
 /** Search YouTube or SoundCloud. Returns a list of tracks. */
-async function searchTracks(query, source = 'youtube') {
-  const prefix = source === 'soundcloud' ? 'scsearch15:' : 'ytsearch15:';
+async function searchTracks(query, source = 'youtube', limit = 15) {
+  const count = Math.max(1, Math.min(50, Number(limit) || 15));
+  const prefix = source === 'soundcloud' ? `scsearch${count}:` : `ytsearch${count}:`;
   const base = [
     `${prefix}${query}`,
     '--flat-playlist',
@@ -263,6 +265,96 @@ async function searchTracks(query, source = 'youtube') {
     }
   }
   return parseTracks(out, source);
+}
+
+// ----------------------------------------------------------
+// Artist pages
+// ----------------------------------------------------------
+
+// Build a safe channel URL from the uploader URL we got with a track. A
+// YouTube channel URL needs /videos; a SoundCloud profile needs /tracks.
+function artistPageUrl(raw, source) {
+  let u;
+  try { u = new URL(String(raw || '')); } catch { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  if (mediaSourceForUrl(u.href) !== source) return null;
+  const host = u.hostname.toLowerCase().replace(/^www\./, '');
+  if (source === 'youtube') {
+    if (host !== 'youtube.com' && !host.endsWith('.youtube.com')) return null;
+    const match = u.pathname.match(/^\/(?:@[^/]+|channel\/[^/]+|user\/[^/]+|c\/[^/]+)/);
+    return match ? `https://www.youtube.com${match[0]}/videos` : null;
+  }
+  if (source === 'soundcloud') {
+    if (host !== 'soundcloud.com' && host !== 'm.soundcloud.com') return null;
+    const slug = u.pathname.split('/').filter(Boolean)[0];
+    return slug ? `https://soundcloud.com/${slug}/tracks` : null;
+  }
+  return null;
+}
+
+// Channel names differ by source ("Artist - Topic", "ArtistVEVO", ...).
+function artistKey(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/\s*-\s*topic\s*$/i, '')
+    .replace(/\s*vevo\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sameArtistName(a, b) {
+  const x = artistKey(a);
+  const y = artistKey(b);
+  return !!x && !!y && x === y;
+}
+
+async function fetchArtistPage(name, source, pageUrl) {
+  const out = await ytdlp([
+    '--flat-playlist', '--dump-single-json', '--no-warnings',
+    '--playlist-end', '30', pageUrl,
+  ]);
+  let data;
+  try { data = JSON.parse(out); } catch { throw new Error('That artist page could not be read.'); }
+  const entries = Array.isArray(data.entries) ? data.entries.filter(e => e && e.id) : [];
+  if (!entries.length) throw new Error('That artist page has no playable tracks.');
+
+  const pageName = data.uploader || data.channel || name;
+  const lines = entries.map((entry) => JSON.stringify({
+    ...entry,
+    uploader: entry.uploader || pageName,
+    channel: entry.channel || pageName,
+    channel_url: entry.channel_url || pageUrl,
+    uploader_url: entry.uploader_url || pageUrl,
+  })).join('\n');
+  const tracks = parseTracks(lines, source, { channel: name, channelUrl: pageUrl }).slice(0, 30);
+  const avatar = pickThumb(data) || tracks.find(t => t.thumb)?.thumb || null;
+  for (const track of tracks) if (!track.thumb) track.thumb = avatar;
+  return { name, source, url: pageUrl, avatar, tracks };
+}
+
+async function searchArtist(name, source, channelUrl) {
+  const clean = String(name || '').trim().slice(0, 160);
+  if (!clean) throw new Error('No artist name was provided.');
+  const pageUrl = artistPageUrl(channelUrl, source);
+
+  // Prefer the real channel page: it gives a useful catalogue rather than a
+  // handful of search results that merely mention the artist.
+  if (pageUrl) {
+    try {
+      const page = await fetchArtistPage(clean, source, pageUrl);
+      if (page.tracks.length) return page;
+    } catch { /* fall back to a name search below */ }
+  }
+
+  const found = await searchTracks(clean, source, 30);
+  const tracks = found.filter(t => sameArtistName(t.channel, clean));
+  return {
+    name: clean,
+    source,
+    url: pageUrl,
+    avatar: tracks[0]?.thumb || null,
+    tracks,
+  };
 }
 
 // ----------------------------------------------------------
@@ -299,6 +391,7 @@ function trackFromInfo(info, fallbackUrl, source) {
     source: src,
     title: info.title || info.track || 'Unknown title',
     channel: info.uploader || info.channel || info.artist || 'Unknown channel',
+    channelUrl: info.channel_url || info.uploader_url || null,
     duration: info.duration ?? null,
     thumb: src === 'youtube' ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : pickThumb(info),
     url: info.webpage_url || fallbackUrl,
@@ -624,8 +717,21 @@ function startProxyServer() {
 // IPC API exposed to the renderer (UI) process
 // ------------------------------------------------------------
 
-ipcMain.handle('search:tracks', async (_event, query, source) => {
-  return searchTracks(String(query || '').trim(), source === 'soundcloud' ? 'soundcloud' : 'youtube');
+ipcMain.handle('search:tracks', async (_event, query, source, limit) => {
+  return searchTracks(
+    String(query || '').trim(),
+    source === 'soundcloud' ? 'soundcloud' : 'youtube',
+    Math.max(1, Math.min(50, Number(limit) || 15)),
+  );
+});
+
+ipcMain.handle('artist:tracks', async (_event, payload) => {
+  const source = payload?.source === 'soundcloud' ? 'soundcloud' : 'youtube';
+  return searchArtist(
+    String(payload?.name || '').trim(),
+    source,
+    String(payload?.url || ''),
+  );
 });
 
 ipcMain.handle('stream:resolve', async (_event, track) => {
