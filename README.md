@@ -8,7 +8,7 @@
 
 No accounts · No ads · No subscriptions · No telemetry
 
-[![Latest release](https://img.shields.io/badge/release-v0.11.0-2ea44f)](https://github.com/molxxt/openwave/releases)
+[![Latest release](https://img.shields.io/badge/release-v0.12.0-2ea44f)](https://github.com/molxxt/openwave/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey)](#download)
 

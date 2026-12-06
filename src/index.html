@@ -72,18 +72,14 @@
       <span class="rail-label">Liked Songs</span>
       <span class="rail-badge" id="rail-liked-badge"></span>
     </button>
-    <button class="rail-btn" data-view="playlists" data-tip="Playlists" aria-label="Playlists">
-      <svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5.4" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="10.75" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="16.1" width="9" height="2.5" rx="1.25"/><path d="M18.6 12.4v6.7c0 .77.85 1.24 1.5.83l4.5-2.85a.98.98 0 0 0 0-1.66l-4.5-2.85c-.65-.41-1.5.06-1.5.83z"/></svg>
-      <span class="rail-label">Playlists</span>
+    <button class="rail-btn" data-view="library" data-tip="Library" aria-label="Library">
+      <svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="4.6" height="15" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10.1" y="4.5" width="4.6" height="15" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M17.5 5.1l3.3 13.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span class="rail-label">Library</span>
     </button>
     <button class="rail-btn" data-view="queue" data-tip="Queue" aria-label="Queue">
       <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5.4" width="10.5" height="2.5" rx="1.25"/><rect x="3" y="10.75" width="10.5" height="2.5" rx="1.25"/><rect x="3" y="16.1" width="7" height="2.5" rx="1.25"/><path d="M16.2 5.6v11.9c0 .77.85 1.24 1.5.83l4.5-2.85a.98.98 0 0 0 0-1.66l-4.5-2.85c-.65-.41-1.5.06-1.5.83z" transform="translate(-1 1)"/></svg>
       <span class="rail-label">Queue</span>
       <span class="rail-badge" id="rail-queue-badge"></span>
-    </button>
-    <button class="rail-btn" data-view="local" data-tip="Local files" aria-label="Local files">
-      <svg class="ic" viewBox="0 0 24 24"><path d="M3.5 6.7c0-.9.73-1.6 1.63-1.6h4.1c.5 0 .97.23 1.28.62l.92 1.18h7.44c.9 0 1.63.72 1.63 1.6v8.8c0 .9-.73 1.6-1.63 1.6H5.13c-.9 0-1.63-.7-1.63-1.6V6.7z"/></svg>
-      <span class="rail-label">Local files</span>
     </button>
     <div class="rail-sep"></div>
     <div id="rail-pl-block" class="rail-pl-block">
@@ -245,41 +241,51 @@
         <div class="greet-sub" id="greet-sub"></div>
       </div>
 
-      <div id="resume-hero" hidden></div>
+      <div id="home-hero" hidden></div>
+
+      <div class="home-quick" aria-label="Shortcuts">
+        <button type="button" class="home-quick-link" data-home-go="foryou">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18.7a3 3 0 1 1-2-2.83V5.5c0-.5.37-.93.86-1L17.6 3a1 1 0 0 1 1.14.99v10.3a2.9 2.9 0 1 1-2-2.6V8.3l-7.24 1.77v8.63z"/></svg>
+          <span>Recommended</span>
+        </button>
+        <button type="button" class="home-quick-link" data-home-go="playlists">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.4" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="10.75" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="16.1" width="9" height="2.5" rx="1.25"/><path d="M18.6 12.4v6.7c0 .77.85 1.24 1.5.83l4.5-2.85a.98.98 0 0 0 0-1.66l-4.5-2.85c-.65-.41-1.5.06-1.5.83z"/></svg>
+          <span>Playlists</span>
+          <span class="home-quick-count" id="quick-pl-count"></span>
+        </button>
+        <button type="button" class="home-quick-link" data-home-go="liked">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.1l-1.6-1.44C5.2 14.9 2 12 2 8.5 2 5.4 4.4 3 7.5 3c1.9 0 3.6 1 4.5 2.5C12.9 4 14.6 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.5-3.2 6.4-8.4 11.16L12 21.1z"/></svg>
+          <span>Liked Songs</span>
+          <span class="home-quick-count" id="quick-liked-count"></span>
+        </button>
+      </div>
+
       <div class="home-panel">
-        <div class="tiles">
-          <button class="tile" data-tile="foryou">
-            <div class="tile-head">
-              <div class="tile-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M9.5 18.7a3 3 0 1 1-2-2.83V5.5c0-.5.37-.93.86-1L17.6 3a1 1 0 0 1 1.14.99v10.3a2.9 2.9 0 1 1-2-2.6V8.3l-7.24 1.77v8.63z"/></svg></div>
-              <div class="tile-heading">
-                <div class="tile-title">Recommendations</div>
-                <div class="tile-sub">Based on what you play</div>
+        <div class="home-section" id="home-jumpback" hidden>
+          <div class="home-sec-head">
+            <div class="home-sec-title">Jump back in</div>
+            <div class="home-sec-tools">
+              <div class="row-nav" id="jumpback-nav" hidden>
+                <button type="button" class="row-nav-btn" data-row="jumpback-cards" data-dir="-1" aria-label="Scroll jump back in left"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M15 6l-6 6 6 6"/></svg></button>
+                <button type="button" class="row-nav-btn" data-row="jumpback-cards" data-dir="1" aria-label="Scroll jump back in right"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></button>
               </div>
             </div>
-            <div class="tile-pills" id="tile-recs-pills"></div>
-          </button>
+          </div>
+          <div class="row-cards" id="jumpback-cards"></div>
+        </div>
 
-          <button class="tile" data-tile="liked">
-            <div class="tile-head">
-              <div class="tile-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M12 21.1l-1.6-1.44C5.2 14.9 2 12 2 8.5 2 5.4 4.4 3 7.5 3c1.9 0 3.6 1 4.5 2.5C12.9 4 14.6 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.5-3.2 6.4-8.4 11.16L12 21.1z"/></svg></div>
-              <div class="tile-heading">
-                <div class="tile-title">Liked Songs</div>
-                <div class="tile-sub" id="tile-liked-sub">Your favorites</div>
+        <div class="home-section" id="home-foryou" hidden>
+          <div class="home-sec-head">
+            <div class="home-sec-title">Made for you</div>
+            <div class="home-sec-tools">
+              <button type="button" id="foryou-see-all" class="sec-see-all">See all</button>
+              <div class="row-nav" id="foryou-nav" hidden>
+                <button type="button" class="row-nav-btn" data-row="foryou-cards" data-dir="-1" aria-label="Scroll made for you left"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M15 6l-6 6 6 6"/></svg></button>
+                <button type="button" class="row-nav-btn" data-row="foryou-cards" data-dir="1" aria-label="Scroll made for you right"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></button>
               </div>
             </div>
-            <div class="tile-pills" id="tile-liked-pills"></div>
-          </button>
-
-          <button class="tile" data-tile="playlists">
-            <div class="tile-head">
-              <div class="tile-icon"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5.4" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="10.75" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="16.1" width="9" height="2.5" rx="1.25"/><path d="M18.6 12.4v6.7c0 .77.85 1.24 1.5.83l4.5-2.85a.98.98 0 0 0 0-1.66l-4.5-2.85c-.65-.41-1.5.06-1.5.83z"/></svg></div>
-              <div class="tile-heading">
-                <div class="tile-title">Playlists</div>
-                <div class="tile-sub" id="tile-pl-sub">Your collections</div>
-              </div>
-            </div>
-            <div class="tile-pills" id="tile-pl-pills"></div>
-          </button>
+          </div>
+          <div class="row-cards" id="foryou-cards"></div>
         </div>
 
         <div class="home-section">
@@ -313,6 +319,14 @@
     <!-- search results -->
     <section id="view-results" class="view" hidden>
       <div class="view-head"><div class="view-title" id="results-title">Results</div></div>
+      <div id="results-filters" class="results-filters" hidden>
+        <div id="result-type-tabs" class="seg-tabs" role="tablist" aria-label="Result type">
+          <button type="button" role="tab" data-result-filter="all" aria-selected="true">All</button>
+          <button type="button" role="tab" data-result-filter="songs" aria-selected="false">Songs</button>
+          <button type="button" role="tab" data-result-filter="artists" aria-selected="false">Artists</button>
+        </div>
+        <div id="results-source-filter" class="results-source-filter" role="group" aria-label="Search source"></div>
+      </div>
       <div id="artist-results" class="artist-results" hidden></div>
       <div id="results-songs-head" class="results-sec-head" hidden>
         <span>Songs</span>
@@ -361,7 +375,22 @@
         <div class="view-title">Liked Songs <span id="liked-count" class="view-count"></span></div>
         <button id="liked-playall" class="btn-accent">Play all</button>
       </div>
+      <nav class="library-tabs" data-library-tabs aria-label="Library sections"></nav>
       <ul id="liked-list"></ul>
+    </section>
+
+    <!-- library index -->
+    <section id="view-library" class="view" hidden aria-labelledby="library-title">
+      <div class="view-head">
+        <div class="view-title" id="library-title">Library <span id="library-count" class="view-count"></span></div>
+      </div>
+      <nav class="library-tabs" data-library-tabs aria-label="Library sections"></nav>
+      <div id="library-artists-panel">
+        <div id="library-artists-grid" class="library-grid"></div>
+      </div>
+      <div id="library-albums-panel" hidden>
+        <div id="library-albums-grid" class="library-grid"></div>
+      </div>
     </section>
 
     <!-- full listening history -->
@@ -383,6 +412,7 @@
         <div class="view-title">Your playlists <span id="pl-overview-count" class="view-count"></span></div>
         <button id="pl-new-btn" class="btn-accent">＋ New playlist</button>
       </div>
+      <nav class="library-tabs" data-library-tabs aria-label="Library sections"></nav>
       <form id="pl-new-form" hidden>
         <input id="pl-new-name" type="text" placeholder="Playlist name…" maxlength="40" autocomplete="off" />
         <button type="submit">Create</button>
@@ -495,17 +525,19 @@
           <p class="set-desc">If playback fails with “Sign in to confirm you’re not a bot”, pick the browser you use YouTube in — OpenWave will borrow its session (locally, nothing is uploaded). Firefox usually works best.</p>
           <label class="set-row">
             <span>Use cookies from</span>
-            <select id="cookie-select">
-              <option value="none">None (default)</option>
-              <option value="firefox">Firefox</option>
-              <option value="chrome">Chrome</option>
-              <option value="chromium">Chromium</option>
-              <option value="brave">Brave</option>
-              <option value="edge">Edge</option>
-              <option value="opera">Opera</option>
-              <option value="vivaldi">Vivaldi</option>
-              <option value="safari">Safari</option>
-            </select>
+            <span class="select-wrap">
+              <select id="cookie-select">
+                <option value="none">None (default)</option>
+                <option value="firefox">Firefox</option>
+                <option value="chrome">Chrome</option>
+                <option value="chromium">Chromium</option>
+                <option value="brave">Brave</option>
+                <option value="edge">Edge</option>
+                <option value="opera">Opera</option>
+                <option value="vivaldi">Vivaldi</option>
+                <option value="safari">Safari</option>
+              </select>
+            </span>
           </label>
 
           <h3 class="h3-gap">Track transition</h3>
@@ -575,7 +607,7 @@
           <div class="set-row"><span>Mute / unmute</span><kbd>M</kbd></div>
           <div class="set-row"><span>Sleep timer</span><kbd>Z</kbd></div>
           <div class="set-row"><span>Up next queue</span><kbd>U</kbd></div>
-          <div class="set-row"><span>Open expanded player</span><kbd>E</kbd></div>
+          <div class="set-row"><span>Open fullscreen player</span><kbd>E</kbd></div>
           <div class="set-row"><span>Shortcuts overlay</span><kbd>?</kbd></div>
           <div class="set-row"><span>Seek ±5 seconds</span><kbd>← →</kbd></div>
           <div class="set-row"><span>Volume up / down</span><kbd>↑ ↓</kbd></div>
@@ -599,7 +631,7 @@
           <p class="set-desc">⚠️ Streaming from YouTube violates YouTube's Terms of Service. Personal use is a well-established gray area (same as other FOSS players) — don't sell or app-store this app.</p>
           <h3 class="h3-gap">Updates</h3>
           <div class="set-row">
-            <span id="updates-status">You're on v0.11.0</span>
+            <span id="updates-status">You're on v0.12.0</span>
             <button class="set-btn" id="btn-updates">Check for updates</button>
           </div>
         </div>
@@ -628,6 +660,7 @@
           <button id="local-playall" class="btn-accent">Play all</button>
         </div>
       </div>
+      <nav class="library-tabs" data-library-tabs aria-label="Library sections"></nav>
       <div id="local-folders"></div>
       <ul id="local-list"></ul>
     </section>
@@ -656,21 +689,30 @@
       </div>
       <div id="np-progress">
         <span id="time-current">0:00</span>
-        <input id="seek" type="range" min="0" max="1000" value="0" step="1" />
+        <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek" />
         <span id="time-total">0:00</span>
       </div>
     </div>
 
     <div id="pb-right">
+      <button id="btn-expand" title="Fullscreen player (E)" aria-label="Open fullscreen player" aria-haspopup="dialog" aria-controls="np-expand"><svg class="ic" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M8.5 3.5h-5v5M15.5 3.5h5v5M8.5 20.5h-5v-5M15.5 20.5h5v-5"/></svg></button>
       <button id="btn-mini" title="Mini player" aria-label="Open mini player"><svg class="ic" viewBox="0 0 24 24"><rect x="3.2" y="4.2" width="17.6" height="15.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="11.2" y="10.4" width="7.4" height="5.8" rx="1.2"/></svg></button>
       <button id="btn-upnext" title="Up next (U)" aria-label="Open up next queue"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5.4" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="10.75" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="16.1" width="9" height="2.5" rx="1.25"/><path d="M18.6 12.4v6.7c0 .77.85 1.24 1.5.83l4.5-2.85a.98.98 0 0 0 0-1.66l-4.5-2.85c-.65-.41-1.5.06-1.5.83z"/></svg></button>
       <button id="btn-sleep" title="Sleep timer (Z)" aria-label="Sleep timer"><svg class="ic" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6a8.6 8.6 0 1 0 11 11z"/></svg></button>
+      <button id="btn-volume" title="Volume" aria-label="Volume" aria-controls="np-volume" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9.8v4.4c0 .55.45 1 1 1h2.6l3.8 3.3c.65.56 1.6.1 1.6-.75V6.25c0-.85-.95-1.31-1.6-.75L7.6 8.8H5c-.55 0-1 .45-1 1z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.8 9.2a4 4 0 0 1 0 5.6M18.2 7a7 7 0 0 1 0 10"/></svg></button>
+      <button id="btn-more" title="More player options" aria-label="More player options" aria-controls="pb-more" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
       <div id="np-volume">
         <button id="btn-mute" title="Mute (M)" aria-label="Mute or unmute"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9.8v4.4c0 .55.45 1 1 1h2.6l3.8 3.3c.65.56 1.6.1 1.6-.75V6.25c0-.85-.95-1.31-1.6-.75L7.6 8.8H5c-.55 0-1 .45-1 1z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.8 9.2a4 4 0 0 1 0 5.6M18.2 7a7 7 0 0 1 0 10"/></svg></button>
-        <input id="volume" type="range" min="0" max="100" value="80" />
+        <input id="volume" type="range" min="0" max="100" value="80" aria-label="Volume" />
       </div>
     </div>
   </footer>
+
+  <div id="pb-more" role="menu" aria-label="Player options" hidden>
+      <button type="button" class="pb-more-item" data-pb-action="mini" role="menuitem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="4.2" width="17.6" height="15.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="11.2" y="10.4" width="7.4" height="5.8" rx="1.2"/></svg><span>Mini player</span></button>
+      <button type="button" class="pb-more-item" data-pb-action="upnext" role="menuitem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.4" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="10.75" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="16.1" width="9" height="2.5" rx="1.25"/><path d="M18.6 12.4v6.7c0 .77.85 1.24 1.5.83l4.5-2.85a.98.98 0 0 0 0-1.66l-4.5-2.85c-.65-.41-1.5.06-1.5.83z"/></svg><span>Up next</span></button>
+      <button type="button" class="pb-more-item" data-pb-action="sleep" role="menuitem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6a8.6 8.6 0 1 0 11 11z"/></svg><span>Sleep timer</span></button>
+  </div>
 
   <!-- compact always-on-top player -->
   <section id="mini-player" hidden>
@@ -742,25 +784,48 @@
   </div>
 
   <!-- startup splash: checks yt-dlp before letting you in -->
-  <div id="splash">
+  <div id="splash" role="group" aria-labelledby="splash-title" aria-busy="true">
+    <div class="splash-drag" aria-hidden="true"></div>
+    <div class="splash-window-actions">
+      <button type="button" id="splash-minimize" class="win-btn" title="Minimize" aria-label="Minimize window">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M5.5 12h13"/></svg>
+      </button>
+      <button type="button" id="splash-close" class="win-btn" title="Close" aria-label="Close window">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+      </button>
+    </div>
+
     <div class="splash-box">
-      <svg class="logo-mark splash-logo" viewBox="0 0 100 100" aria-hidden="true">
-        <g stroke="currentColor" fill="none">
-          <circle cx="50" cy="50" r="28" stroke-width="13" stroke-dasharray="48.643 10" transform="rotate(160.15 50 50)"/>
-          <circle cx="50" cy="50" r="11" stroke-width="6.5" stroke-dasharray="16.038 7" transform="rotate(168.07 50 50)"/>
-        </g>
-        <circle cx="50" cy="50" r="4.6" fill="currentColor"/>
-      </svg>
-      <div class="splash-title">OpenWave</div>
-      <div class="splash-spinner"></div>
-      <div id="splash-status">Checking system…</div>
+      <div class="splash-brand">
+        <svg class="logo-mark splash-logo" viewBox="0 0 100 100" aria-hidden="true">
+          <g stroke="currentColor" fill="none">
+            <circle cx="50" cy="50" r="28" stroke-width="13" stroke-dasharray="48.643 10" transform="rotate(160.15 50 50)"/>
+            <circle cx="50" cy="50" r="11" stroke-width="6.5" stroke-dasharray="16.038 7" transform="rotate(168.07 50 50)"/>
+          </g>
+          <circle cx="50" cy="50" r="4.6" fill="currentColor"/>
+        </svg>
+        <div class="splash-title" id="splash-title">OpenWave</div>
+      </div>
+
+      <div id="splash-progress" class="splash-progress" role="progressbar" aria-label="Starting OpenWave" aria-valuetext="Checking yt-dlp and ffmpeg">
+        <span></span>
+      </div>
+      <div id="splash-status" role="status" aria-live="polite" aria-atomic="true">Checking yt-dlp and ffmpeg…</div>
 
       <div id="splash-error" hidden>
-        <p><strong>yt-dlp is not installed.</strong> OpenWave needs it to search and stream music.</p>
-        <div id="splash-instructions"></div>
+        <div class="splash-error-head" role="alert">
+          <svg class="ic splash-error-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3.6L21 20H3L12 3.6z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 9v5.2M12 17.2v.1"/></svg>
+          <div>
+            <div class="splash-error-title">yt-dlp wasn’t found</div>
+            <p>Search and streaming are unavailable until it’s installed.</p>
+          </div>
+        </div>
+        <div class="splash-error-body">
+          <div id="splash-instructions"></div>
+        </div>
         <div class="splash-actions">
-          <button id="splash-recheck">Check again</button>
-          <button id="splash-continue">Continue anyway</button>
+          <button type="button" id="splash-continue">Continue anyway</button>
+          <button type="button" id="splash-recheck">Check again</button>
         </div>
       </div>
     </div>
@@ -768,28 +833,50 @@
 
   <!-- up next popover, anchored above the player bar -->
   <div id="upnext-pop" hidden>
-    <div class="up-head"><span>Up next</span><span id="up-count"></span></div>
+    <div class="up-head">
+      <div class="up-head-title"><span>Up next</span><span id="up-count"></span></div>
+      <div class="up-head-actions">
+        <button type="button" id="up-dock" class="up-head-btn" aria-pressed="false" title="Dock queue">Dock</button>
+        <button type="button" id="up-close" class="up-head-btn up-close" aria-label="Close up next" title="Close">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </div>
+    </div>
     <ul id="up-list"></ul>
     <button id="up-open-queue" class="up-footer" type="button">Open queue</button>
   </div>
 
-  <div id="ctxmenu" hidden></div>
+  <div id="ctxmenu" role="menu" aria-label="Track actions" hidden></div>
   <div id="search-history" hidden></div>
 
   <!-- expanded now playing -->
   <div id="np-expand" role="dialog" aria-modal="true" aria-label="Now playing" hidden>
-    <button id="npx-close" class="icon-btn" title="Close (Esc)" aria-label="Close now playing"><svg class="ic" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+    <div class="npx-top">
+      <div class="npx-context">
+        <span class="npx-context-title">Now playing</span>
+      </div>
+      <div class="npx-top-actions">
+        <button id="npx-queue-toggle" class="npx-queue-btn" type="button" aria-controls="npx-queue-drawer" aria-expanded="false" title="Open queue">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.4" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="10.75" width="13.5" height="2.5" rx="1.25"/><rect x="3.5" y="16.1" width="9" height="2.5" rx="1.25"/><path d="M18.6 12.4v6.7c0 .77.85 1.24 1.5.83l4.5-2.85a.98.98 0 0 0 0-1.66l-4.5-2.85c-.65-.41-1.5.06-1.5.83z"/></svg>
+          <span>Queue</span>
+          <span class="npx-queue-count" id="npx-queue-count">0</span>
+        </button>
+        <button id="npx-close" class="icon-btn" title="Close (Esc)" aria-label="Close now playing"><svg class="ic" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+      </div>
+    </div>
     <div class="npx-inner">
-      <div class="npx-left">
-        <canvas id="viz"></canvas>
-        <img id="npx-thumb" alt="" />
-        <div>
+      <section class="npx-left" aria-label="Playback">
+        <div class="npx-stage">
+          <canvas id="viz" aria-hidden="true"></canvas>
+          <div class="npx-art"><img id="npx-thumb" alt="" /></div>
+        </div>
+        <div class="npx-meta">
           <div class="npx-title" id="npx-title"></div>
           <button type="button" class="npx-channel artist-link" id="npx-channel" disabled></button>
         </div>
         <div class="npx-seek-row">
           <span id="npx-t-cur">0:00</span>
-          <input id="npx-seek" type="range" min="0" max="1000" value="0" step="1" />
+          <input id="npx-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek" />
           <span id="npx-t-total">0:00</span>
         </div>
         <div class="npx-controls">
@@ -798,21 +885,28 @@
           <button id="npx-next" class="icon-btn" title="Next" aria-label="Next song"><svg class="ic" viewBox="0 0 24 24"><rect x="16.8" y="5" width="2.6" height="14" rx="1.3"/><path d="M4.6 6.4v11.2c0 .95 1.06 1.52 1.85.99l8.2-5.6a1.19 1.19 0 0 0 0-1.98l-8.2-5.6C5.66 4.88 4.6 5.45 4.6 6.4z"/></svg></button>
           <button id="npx-like" class="icon-btn" title="Like (L)" aria-label="Like current song"></button>
         </div>
-      </div>
-      <div class="npx-side">
-        <div class="npx-tabs">
-          <button class="npx-tab active" id="npx-tab-queue" type="button">Up next</button>
-          <button class="npx-tab" id="npx-tab-lyrics" type="button">Lyrics<span class="npx-dot" id="npx-lyrics-dot" hidden></span></button>
+      </section>
+      <aside class="npx-lyrics-panel" id="npx-side" aria-label="Lyrics">
+        <div class="npx-side-head">
+          <div class="npx-side-title">Lyrics</div>
+          <span class="npx-dot" id="npx-lyrics-dot" hidden></span>
         </div>
-        <div class="npx-pane" id="npx-pane-queue">
-          <ul id="npx-queue-list"></ul>
-        </div>
-        <div class="npx-pane" id="npx-pane-lyrics" hidden>
+        <div class="npx-pane" id="npx-pane-lyrics">
           <div class="npx-lyric-empty" id="npx-lyrics-empty">Play a song to see its lyrics.</div>
           <div id="npx-lyrics"></div>
         </div>
-      </div>
+      </aside>
     </div>
+    <aside class="npx-queue-drawer" id="npx-queue-drawer" role="dialog" aria-modal="true" aria-labelledby="npx-queue-title" hidden>
+      <div class="npx-queue-head">
+        <div>
+          <div class="npx-queue-title" id="npx-queue-title">Up next</div>
+          <div class="npx-queue-sub" id="npx-queue-total">0 songs</div>
+        </div>
+        <button id="npx-queue-close" class="icon-btn" title="Close queue" aria-label="Close queue"><svg class="ic" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+      </div>
+      <ul id="npx-queue-list"></ul>
+    </aside>
   </div>
 
   <div id="kbd-overlay" hidden>
@@ -838,7 +932,7 @@
         <div>
           <div class="kbd-row"><span>Seek ±5 seconds</span><kbd>← →</kbd></div>
           <div class="kbd-row"><span>Volume up / down</span><kbd>↑ ↓</kbd></div>
-          <div class="kbd-row"><span>Open expanded player</span><kbd>E</kbd></div>
+          <div class="kbd-row"><span>Open fullscreen player</span><kbd>E</kbd></div>
           <div class="kbd-row"><span>This overlay</span><kbd>?</kbd></div>
           <div class="kbd-row"><span>Close menus</span><kbd>Esc</kbd></div>
         </div>

@@ -1146,18 +1146,22 @@ function scheduleWindowStateSave() {
 }
 
 function initMpris() {
-  mpris = createMpris({
-    send: (command) => {
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('mpris:command', command);
-    },
-    show: () => {
-      if (!mainWindow || mainWindow.isDestroyed()) return;
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
-    },
-    quit: () => app.quit(),
-  });
+  try {
+    mpris = createMpris({
+      send: (command) => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('mpris:command', command);
+      },
+      show: () => {
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show();
+        mainWindow.focus();
+      },
+      quit: () => app.quit(),
+    });
+  } catch (err) {
+    console.warn('MPRIS unavailable:', err.message);
+  }
 }
 
 function initDiscord() {
@@ -1182,6 +1186,7 @@ function createWindow() {
     title: 'OpenWave',
     frame: false,        // no OS title bar — the app draws its own
     autoHideMenuBar: true,
+    show: false,         // reveal after the first paint so the splash never flashes white
     // a transparent surface lets the page round its own corners; only Linux
     // needs it, Windows 11 already rounds frameless windows at the OS level
     transparent: ROUNDED_WINDOW,
@@ -1218,6 +1223,7 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => {
     if (saved.maximized && !welcomeMode) mainWindow.maximize();
+    if (!mainWindow.isVisible()) mainWindow.show();
     scheduleWindowStateSave(); // persist the first-run size even without a resize
   });
 
@@ -1244,8 +1250,8 @@ app.whenReady().then(async () => {
   // Remove the default File/Edit/View menu bar
   Menu.setApplicationMenu(null);
   createWindow();
-  initMpris();
   initDiscord();
+  initMpris();
 
   app.on('activate', () => {
     // macOS convention: re-create the window when the dock icon is clicked

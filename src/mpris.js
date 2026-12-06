@@ -8,7 +8,13 @@ function createMpris({ send, show, quit }) {
   if (process.platform !== 'linux') return null;
 
   // dbus-next is Linux-only; keep it out of the Windows/macOS startup path.
-  const Player = require('mpris-service');
+  let Player;
+  try {
+    Player = require('mpris-service');
+  } catch (err) {
+    console.warn('MPRIS unavailable:', err.message);
+    return null;
+  }
 
   let player;
   try {
