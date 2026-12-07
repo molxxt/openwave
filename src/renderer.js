@@ -109,6 +109,7 @@ const railPlAdd = $('rail-pl-add');
 // mini player
 const btnMini = $('btn-mini');
 const miniPlayer = $('mini-player');
+const miniArt = $('mini-art');
 const miniThumb = $('mini-thumb');
 const miniTitle = $('mini-title');
 const miniChannel = $('mini-channel');
@@ -4458,15 +4459,22 @@ miniPlay.addEventListener('click', togglePlay);
 miniPrev.addEventListener('click', prev);
 miniNext.addEventListener('click', next);
 miniLike.addEventListener('click', () => toggleLike(queue[current]));
+// keeps the ring on the artwork in step with the slider while dragging
+function syncMiniRing() {
+  updateRangeFill(miniArt, Number(miniSeek.value) / (Number(miniSeek.max) || 1000));
+}
+
 miniSeek.addEventListener('input', () => {
   if (crossfade) cancelCrossfade();
   isSeeking = true;
   updateRangeFill(miniSeek);
+  syncMiniRing();
 });
 miniSeek.addEventListener('change', () => {
   if (isFinite(audio.duration)) audio.currentTime = (miniSeek.value / 1000) * audio.duration;
   isSeeking = false;
   updateRangeFill(miniSeek);
+  syncMiniRing();
   syncDiscord(true);
 });
 
@@ -4497,6 +4505,7 @@ onAudio('timeupdate', () => {
     updateBuffered();
     miniSeek.value = Math.round((audio.currentTime / audio.duration) * 1000);
     updateRangeFill(miniSeek);
+    updateRangeFill(miniArt, audio.currentTime / audio.duration);
     miniCurrent.textContent = fmtTime(audio.currentTime);
     miniTotal.textContent = fmtTime(audio.duration);
     if (!npExpand.hidden && !npxSeeking) {
@@ -4552,8 +4561,26 @@ timeTotal.addEventListener('click', () => {
 });
 
 // paint the filled portion of a slider via --fill (used by the track gradient)
-function updateRangeFill(input) {
-  const pct = ((input.value - input.min) / (input.max - input.min)) * 100;
+// ratio lets a container paint the same fill without a range input (mini ring)
+const RING_CIRCUMFERENCE = 2 * Math.PI * 45;
+let swapPending = false;
+
+function updateRangeFill(input, ratio = null) {
+  const pct = ratio != null
+    ? ratio * 100
+    : ((input.value - input.min) / (input.max - input.min)) * 100;
+  if (input === miniArt) {
+    const arc = miniArt.firstElementChild?.querySelector('.mini-ring-fill');
+    if (arc) {
+      arc.style.strokeDasharray = `${((pct / 100) * RING_CIRCUMFERENCE).toFixed(2)} ${RING_CIRCUMFERENCE.toFixed(2)}`;
+      // a full ring on a fresh track looks like the previous one never reset
+      const full = audio.paused && !audio.currentTime;
+      if (full !== swapPending) {
+        swapPending = full;
+        miniArt.classList.toggle('idle', full);
+      }
+    }
+  }
   input.style.setProperty('--fill', pct + '%');
   if (input === volume) {
     input.setAttribute('aria-valuetext', audio.muted ? 'Muted' : `${Math.round(Number(input.value))}%`);

@@ -716,7 +716,13 @@
 
   <!-- compact always-on-top player -->
   <section id="mini-player" hidden>
-    <img id="mini-thumb" alt="" />
+    <div class="mini-art" id="mini-art">
+      <svg class="mini-ring" viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="mini-ring-track" cx="50" cy="50" r="45" />
+        <circle class="mini-ring-fill" cx="50" cy="50" r="45" />
+      </svg>
+      <img id="mini-thumb" alt="" />
+    </div>
     <div class="mini-main">
       <div class="mini-top">
         <div class="mini-text">
